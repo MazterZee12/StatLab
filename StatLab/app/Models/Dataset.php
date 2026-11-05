@@ -2,12 +2,28 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Number;
 
 class Dataset extends Model
 {
+    public const STATUS_LABELS = [
+        'uploaded' => 'Terunggah',
+        'configured' => 'Terkonfigurasi',
+        'cleaned' => 'Sudah dibersihkan',
+        'failed' => 'Gagal',
+    ];
+
+    public const STATUS_COLORS = [
+        'uploaded' => 'secondary',
+        'configured' => 'info',
+        'cleaned' => 'success',
+        'failed' => 'danger',
+    ];
+
     protected $fillable = [
         'user_id', 'name', 'original_filename', 'stored_path', 'cleaned_path',
         'file_format', 'sheet_name', 'encoding', 'delimiter', 'file_size',
@@ -32,4 +48,24 @@ class Dataset extends Model
     {
         return $this->hasMany(AnalysisRun::class);
     }
-}   
+
+    protected function statusLabel(): Attribute
+    {
+        return Attribute::get(fn () => self::STATUS_LABELS[$this->status] ?? ucfirst($this->status));
+    }
+
+    protected function statusColor(): Attribute
+    {
+        return Attribute::get(fn () => self::STATUS_COLORS[$this->status] ?? 'secondary');
+    }
+
+    protected function formattedSize(): Attribute
+    {
+        return Attribute::get(fn () => Number::fileSize((int) $this->file_size, precision: 1));
+    }
+
+    public function isCleaned(): bool
+    {
+        return $this->status === 'cleaned' && filled($this->cleaned_path);
+    }
+}

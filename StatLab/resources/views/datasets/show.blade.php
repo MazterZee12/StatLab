@@ -1,0 +1,279 @@
+@extends('layouts.app')
+
+@section('title', $dataset->name)
+
+@php
+    $log = $dataset->cleaning_log;
+    $options = $log['options'] ?? [];
+    $cells = max(1, $dataset->total_rows * $dataset->total_columns);
+    $missingPercent = round($missingCells / $cells * 100, 1);
+@endphp
+
+@section('content')
+    {{-- Header --}}
+    <div class="mb-4">
+        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h1 class="page-title h3">{{ $dataset->name }}</h1>
+                    <span class="badge text-bg-{{ $dataset->status_color }}">{{ $dataset->status_label }}</span>
+                </div>
+                <p class="page-sub">
+                    <i class="bi bi-file-earmark-text"></i> {{ $dataset->original_filename }}
+                    &middot; <span class="text-uppercase">{{ $dataset->file_format }}</span>
+                    @if ($dataset->sheet_name) &middot; sheet "{{ $dataset->sheet_name }}" @endif
+                    &middot; {{ $dataset->formatted_size }}
+                    &middot; diunggah {{ $dataset->created_at->diffForHumans() }}
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-sliders me-1"></i> Atur variabel
+                </a>
+                <div class="dropdown">
+                    <button class="btn btn-light border btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="bi bi-download me-1"></i> Unduh
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{{ route('datasets.download', $dataset) }}">File asli</a></li>
+                        @if ($dataset->isCleaned())
+                            <li><a class="dropdown-item" href="{{ route('datasets.download', [$dataset, 'version' => 'cleaned']) }}">Hasil pembersihan (CSV)</a></li>
+                        @endif
+                    </ul>
+                </div>
+                <form method="POST" action="{{ route('datasets.destroy', $dataset) }}"
+                      onsubmit="return confirm('Hapus dataset ini beserta file-nya? Tindakan ini tidak dapat dibatalkan.')">
+                    @csrf
+                    @method('DELETE')
+                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i> Hapus</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- Ringkasan --}}
+    <div class="row g-3 mb-4">
+        @foreach ([
+            ['Baris', number_format($dataset->total_rows), 'bi-list-ol', 'primary'],
+            ['Variabel', number_format($dataset->total_columns), 'bi-columns-gap', 'info'],
+            ['Sel kosong', number_format($missingCells).' ('.$missingPercent.'%)', 'bi-exclamation-circle', $missingCells > 0 ? 'warning' : 'success'],
+            ['Versi aktif', $dataset->isCleaned() ? 'Hasil bersih' : 'File asli', 'bi-layers', 'success'],
+        ] as [$label, $value, $icon, $color])
+            <div class="col-6 col-xl-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="icon bg-soft-{{ $color }}"><i class="bi {{ $icon }}"></i></span>
+                        <div>
+                            <div class="text-secondary small">{{ $label }}</div>
+                            <div class="fw-bold fs-5">{{ $value }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    {{-- Tab --}}
+    <div class="card">
+        <div class="card-header pt-2 pb-0">
+            <ul class="nav nav-tabs border-0" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pratinjau" type="button">Pratinjau data</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#variabel" type="button">Variabel</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pembersihan" type="button">Pembersihan</button></li>
+            </ul>
+        </div>
+
+        <div class="tab-content">
+            {{-- Pratinjau --}}
+            <div class="tab-pane fade show active" id="pratinjau">
+                @if ($previewError)
+                    <div class="alert alert-danger m-3">{{ $previewError }}</div>
+                @else
+                    <div class="table-scroll">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="rownum">#</th>
+                                    @foreach ($headers as $header)
+                                        <th>{{ $header }}</th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($rows as $i => $row)
+                                    <tr>
+                                        <td class="rownum">{{ $i + 1 }}</td>
+                                        @foreach ($row as $cell)
+                                            @if ($cell === null || trim($cell) === '')
+                                                <td class="text-secondary fst-italic">kosong</td>
+                                            @else
+                                                <td class="text-nowrap">{{ \Illuminate\Support\Str::limit($cell, 60) }}</td>
+                                            @endif
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="px-3 py-2 small text-secondary border-top">
+                        Menampilkan {{ count($rows) }} dari {{ number_format($dataset->total_rows) }} baris.
+                    </div>
+                @endif
+            </div>
+
+            {{-- Variabel --}}
+            <div class="tab-pane fade" id="variabel">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Variabel</th>
+                                <th>Tipe</th>
+                                <th>Skala</th>
+                                <th>Peran</th>
+                                <th style="min-width:170px">Data kosong</th>
+                                <th class="text-end">Nilai unik</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($columns as $column)
+                                @php $pct = $dataset->total_rows > 0 ? round($column->missing_count / $dataset->total_rows * 100, 1) : 0; @endphp
+                                <tr>
+                                    <td class="rownum">{{ $column->position }}</td>
+                                    <td class="fw-medium">{{ $column->column_name }}</td>
+                                    <td><span class="badge bg-soft-primary">{{ \App\Models\DatasetColumn::TYPES[$column->assigned_type] ?? $column->assigned_type }}</span></td>
+                                    <td class="text-secondary">{{ \App\Models\DatasetColumn::SCALES[$column->measurement_scale] ?? '-' }}</td>
+                                    <td class="text-secondary">{{ $column->variable_role === 'none' ? '-' : (\App\Models\DatasetColumn::ROLES[$column->variable_role] ?? '-') }}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="progress flex-grow-1" style="height:6px">
+                                                <div class="progress-bar {{ $pct > 20 ? 'bg-danger' : ($pct > 0 ? 'bg-warning' : 'bg-success') }}" style="width: {{ max($pct, $pct > 0 ? 3 : 0) }}%"></div>
+                                            </div>
+                                            <span class="small text-secondary text-nowrap">{{ $column->missing_count }} ({{ $pct }}%)</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-end">{{ number_format($column->unique_count) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- Pembersihan --}}
+            <div class="tab-pane fade" id="pembersihan">
+                <div class="row g-0">
+                    <div class="col-lg-7 p-4">
+                        <h6 class="fw-semibold mb-1">Opsi pembersihan</h6>
+                        <p class="small text-secondary">Pembersihan selalu dimulai dari file asli, jadi aman diulang dengan opsi berbeda.</p>
+
+                        <form method="POST" action="{{ route('datasets.clean', $dataset) }}">
+                            @csrf
+
+                            <div class="d-grid gap-2 mb-4">
+                                @foreach ([
+                                    'trim_whitespace' => ['Rapikan spasi', 'Hapus spasi berlebih di awal, akhir, dan tengah teks.'],
+                                    'remove_empty_rows' => ['Hapus baris kosong', 'Buang baris yang seluruh selnya kosong.'],
+                                    'remove_duplicates' => ['Hapus baris duplikat', 'Pertahankan kemunculan pertama saja.'],
+                                ] as $name => [$title, $hint])
+                                    <label class="option-card d-flex gap-3 align-items-start">
+                                        <input type="checkbox" class="form-check-input mt-1" name="{{ $name }}" value="1"
+                                               @checked(old($name, $options[$name] ?? true))>
+                                        <span>
+                                            <span class="fw-medium d-block">{{ $title }}</span>
+                                            <span class="small text-secondary">{{ $hint }}</span>
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <div class="fw-medium mb-2">Penanganan data kosong</div>
+                            <div class="d-grid gap-2 mb-3">
+                                @foreach ([
+                                    'keep' => ['Biarkan apa adanya', 'Tidak mengubah sel kosong.'],
+                                    'drop_rows' => ['Hapus baris yang memiliki data kosong', 'Cocok bila data kosong sedikit.'],
+                                    'fill' => ['Isi otomatis', 'Numerik: rata-rata/median. Kategorik, teks, tanggal: modus (nilai tersering).'],
+                                ] as $value => [$title, $hint])
+                                    <label class="option-card d-flex gap-3 align-items-start">
+                                        <input type="radio" class="form-check-input mt-1" name="missing_strategy" value="{{ $value }}"
+                                               @checked(old('missing_strategy', $options['missing_strategy'] ?? 'keep') === $value)>
+                                        <span>
+                                            <span class="fw-medium d-block">{{ $title }}</span>
+                                            <span class="small text-secondary">{{ $hint }}</span>
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <div class="mb-4" style="max-width: 280px">
+                                <label for="numeric_fill" class="form-label small fw-medium">Pengisi kolom numerik</label>
+                                <select id="numeric_fill" name="numeric_fill" class="form-select form-select-sm">
+                                    <option value="mean" @selected(($options['numeric_fill'] ?? 'mean') === 'mean')>Rata-rata (mean)</option>
+                                    <option value="median" @selected(($options['numeric_fill'] ?? 'mean') === 'median')>Median</option>
+                                </select>
+                            </div>
+
+                            <button class="btn btn-primary"><i class="bi bi-magic me-1"></i> Jalankan pembersihan</button>
+                        </form>
+                    </div>
+
+                    <div class="col-lg-5 p-4 border-start-lg bg-light" style="border-radius: 0 0 1rem 0">
+                        <h6 class="fw-semibold mb-3">Hasil pembersihan terakhir</h6>
+
+                        @if ($log)
+                            <dl class="row small mb-0">
+                                <dt class="col-7 fw-normal text-secondary">Waktu</dt><dd class="col-5 text-end">{{ \Illuminate\Support\Carbon::parse($log['cleaned_at'])->format('d M Y H:i') }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Baris sebelum</dt><dd class="col-5 text-end">{{ number_format($log['rows_before']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Baris sesudah</dt><dd class="col-5 text-end fw-semibold">{{ number_format($log['rows_after']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Baris kosong dibuang</dt><dd class="col-5 text-end">{{ number_format($log['removed_empty_rows']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Duplikat dibuang</dt><dd class="col-5 text-end">{{ number_format($log['removed_duplicates']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Baris dibuang (data kosong)</dt><dd class="col-5 text-end">{{ number_format($log['dropped_missing_rows']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Sel terisi otomatis</dt><dd class="col-5 text-end">{{ number_format($log['filled_cells']) }}</dd>
+                                <dt class="col-7 fw-normal text-secondary">Sel kosong tersisa</dt><dd class="col-5 text-end">{{ number_format($log['remaining_missing_cells']) }}</dd>
+                            </dl>
+
+                            @if (! empty($log['filled_by_column']))
+                                <hr>
+                                <div class="small text-secondary mb-1">Sel terisi per variabel</div>
+                                @foreach ($log['filled_by_column'] as $name => $count)
+                                    <div class="d-flex justify-content-between small"><span>{{ $name }}</span><span class="fw-medium">{{ $count }}</span></div>
+                                @endforeach
+                            @endif
+
+                            <a href="{{ route('datasets.download', [$dataset, 'version' => 'cleaned']) }}" class="btn btn-outline-primary btn-sm mt-3">
+                                <i class="bi bi-download me-1"></i> Unduh hasil bersih
+                            </a>
+                        @else
+                            <div class="empty-state py-4">
+                                <i class="bi bi-stars"></i>
+                                <p class="mt-2 mb-0">Belum pernah dibersihkan.</p>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@push('styles')
+<style>
+    @media (min-width: 992px) { .border-start-lg { border-left: 1px solid #e8eaf2; } }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+    // Buka tab sesuai #hash (mis. setelah simpan variabel atau pembersihan)
+    (() => {
+        const hash = window.location.hash;
+        if (!hash) return;
+        const trigger = document.querySelector(`[data-bs-target="${hash}"]`);
+        if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+    })();
+</script>
+@endpush

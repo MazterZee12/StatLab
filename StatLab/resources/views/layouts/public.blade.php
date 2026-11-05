@@ -4,25 +4,35 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'StatLab')</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    @include('partials.theme')
 </head>
-<body class="bg-light">
-    <nav class="navbar navbar-expand-lg bg-white border-bottom">
+<body>
+    <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ route('home') }}">StatLab</a>
+            <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ route('home') }}">
+                <span class="brand-mark d-inline-flex align-items-center justify-content-center rounded-3 text-white"
+                      style="width:32px;height:32px;background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+                    <i class="bi bi-bar-chart-line-fill"></i>
+                </span>
+                StatLab
+            </a>
             <div class="ms-auto">
                 @auth
-                    <a class="btn btn-primary btn-sm" href="{{ route('dashboard') }}">Dashboard</a>
+                    <a class="btn btn-primary btn-sm px-3" href="{{ route('dashboard') }}">Dashboard</a>
                 @else
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('login') }}">Masuk</a>
+                    <a class="btn btn-primary btn-sm px-3" href="{{ route('login') }}">Masuk</a>
                 @endauth
             </div>
         </div>
     </nav>
 
-    <main class="container py-5">
+    <main>
         @yield('content')
     </main>
+
+    <footer class="text-center text-secondary small py-4">
+        &copy; {{ date('Y') }} StatLab &middot; Platform analisis statistik data penelitian
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
