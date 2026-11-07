@@ -72,25 +72,21 @@ final class ColumnProfiler
                 && $unique === count($values)
                 && self::looksLikeIdentifierName($name);
 
-            $assigned = match ($detected) {
-                'integer', 'decimal' => 'numeric',
-                default => $detected,
-            };
+            [$format, $width, $decimals] = $this->suggestFormat($detected, $values, $isIdentifier);
 
-            if ($isIdentifier) {
-                $assigned = 'text';
-            }
+            // Angka dan tanggal -> Scale; teks dan kode bernol-di-depan -> Nominal.
+            $scale = in_array($format, ['string', 'restricted_numeric'], true) ? 'nominal' : 'scale';
 
             $result[] = [
                 'position' => $index + 1,
+                'source_index' => $index,
                 'column_name' => $name,
                 'detected_type' => $detected,
-                'assigned_type' => $assigned,
-                'measurement_scale' => match ($assigned) {
-                    'numeric' => 'ratio',
-                    'date' => 'interval',
-                    default => 'nominal',
-                },
+                'format_type' => $format,
+                'width' => $width,
+                'decimals' => $decimals,
+                'assigned_type' => VariableFormatter::analysisType($format, $scale, $unique, count($values)),
+                'measurement_scale' => $scale,
                 'variable_role' => $isIdentifier ? 'identifier' : 'none',
                 'missing_count' => $missing,
                 'unique_count' => $unique,
@@ -137,9 +133,95 @@ final class ColumnProfiler
             return 'date';
         }
 
-        $threshold = max(10, (int) ceil(count($values) * 0.05));
+        return self::looksCategorical($unique, count($values)) ? 'categorical' : 'text';
+    }
 
-        return ($unique <= min($threshold, 50) && $unique < count($values)) ? 'categorical' : 'text';
+    /** Variasi nilai cukup sedikit untuk dianggap kategori (bukan teks bebas / pengenal). */
+    public static function looksCategorical(int $uniqueCount, int $nonMissingCount): bool
+    {
+        $threshold = max(10, (int) ceil($nonMissingCount * 0.05));
+
+        return $uniqueCount <= min($threshold, 50) && $uniqueCount < $nonMissingCount;
+    }
+
+    /**
+     * Saran tipe format, lebar, dan desimal dari isi kolom, agar angka yang ada langsung muat.
+     *
+     * @param  array<int, string>  $values  nilai tidak kosong
+     * @return array{0: string, 1: int, 2: int} [format_type, width, decimals]
+     */
+    private function suggestFormat(string $detected, array $values, bool $isIdentifier): array
+    {
+        if ($detected === 'date') {
+            return ['date', 10, 0];
+        }
+
+        $maxLength = 1;
+        foreach ($values as $value) {
+            $maxLength = max($maxLength, mb_strlen($value));
+        }
+
+        if (in_array($detected, ['integer', 'decimal'], true) && ! $isIdentifier) {
+            if ($detected === 'integer' && $maxLength <= 16 && $this->hasLeadingZeros($values)) {
+                return ['restricted_numeric', $maxLength, 0];
+            }
+
+            $decimals = 0;
+            if ($detected === 'decimal') {
+                foreach ($values as $value) {
+                    $decimals = max($decimals, $this->decimalPlaces($value));
+                }
+            }
+
+            $width = 1;
+            foreach ($values as $value) {
+                $number = self::toNumber($value);
+                if ($number !== null) {
+                    $width = max($width, strlen(number_format($number, $decimals, '.', '')));
+                }
+            }
+
+            return ['numeric', min(40, $width), $decimals];
+        }
+
+        // Pengenal berangka dengan nol di depan (mis. NIM "0012") tetap utuh sebagai Restricted numeric.
+        if ($detected === 'integer' && $maxLength <= 16 && $this->hasLeadingZeros($values)) {
+            return ['restricted_numeric', $maxLength, 0];
+        }
+
+        return ['string', min(255, max(8, $maxLength)), 0];
+    }
+
+    /** @param  array<int, string>  $values */
+    private function hasLeadingZeros(array $values): bool
+    {
+        $found = false;
+
+        foreach ($values as $value) {
+            if (! preg_match('/^\d+$/', $value)) {
+                return false;
+            }
+
+            if (strlen($value) > 1 && $value[0] === '0') {
+                $found = true;
+            }
+        }
+
+        return $found;
+    }
+
+    private function decimalPlaces(string $value): int
+    {
+        $number = self::toNumber($value);
+
+        if ($number === null) {
+            return 0;
+        }
+
+        $text = rtrim(rtrim(number_format($number, 8, '.', ''), '0'), '.');
+        $dot = strpos($text, '.');
+
+        return $dot === false ? 0 : strlen($text) - $dot - 1;
     }
 
     private function looksLikeDate(string $value): bool

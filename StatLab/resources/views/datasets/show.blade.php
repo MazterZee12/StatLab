@@ -8,6 +8,7 @@
     $cells = max(1, $dataset->total_rows * $dataset->total_columns);
     $missingPercent = round($missingCells / $cells * 100, 1);
     $isAdminView = auth()->user()->isAdmin();
+    $columnList = $columns->values();
 @endphp
 
 @section('content')
@@ -118,11 +119,12 @@
                                 @foreach ($rows as $i => $row)
                                     <tr>
                                         <td class="rownum">{{ $i + 1 }}</td>
-                                        @foreach ($row as $cell)
+                                        @foreach ($row as $c => $cell)
                                             @if ($cell === null || trim($cell) === '')
                                                 <td class="text-secondary fst-italic">kosong</td>
                                             @else
-                                                <td class="text-nowrap">{{ \Illuminate\Support\Str::limit($cell, 60) }}</td>
+                                                @php $shown = \App\Services\Dataset\VariableFormatter::display($cell, $columnList[$c] ?? new \stdClass); @endphp
+                                                <td class="text-nowrap" @if ($shown !== trim($cell)) title="Nilai asli: {{ $cell }}" @endif>{{ \Illuminate\Support\Str::limit($shown, 60) }}</td>
                                             @endif
                                         @endforeach
                                     </tr>
@@ -138,6 +140,12 @@
 
             {{-- Variabel --}}
             <div class="tab-pane fade" id="variabel">
+                @can('update', $dataset)
+                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                        <span class="small text-secondary">Ubah, hapus, atau tambah variabel; atur tipe, lebar, desimal, dan skala.</span>
+                        <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm"><i class="bi bi-sliders me-1"></i> Atur variabel</a>
+                    </div>
+                @endcan
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <thead>
@@ -145,6 +153,8 @@
                                 <th>#</th>
                                 <th>Variabel</th>
                                 <th>Tipe</th>
+                                <th class="text-end">Lebar</th>
+                                <th class="text-end">Desimal</th>
                                 <th>Skala</th>
                                 <th>Peran</th>
                                 <th style="min-width:170px">Data kosong</th>
@@ -153,11 +163,21 @@
                         </thead>
                         <tbody>
                             @foreach ($columns as $column)
-                                @php $pct = $dataset->total_rows > 0 ? round($column->missing_count / $dataset->total_rows * 100, 1) : 0; @endphp
+                                @php
+                                    $pct = $dataset->total_rows > 0 ? round($column->missing_count / $dataset->total_rows * 100, 1) : 0;
+                                    $limits = \App\Services\Dataset\VariableFormatter::limits($column->format_type);
+                                @endphp
                                 <tr>
                                     <td class="rownum">{{ $column->position }}</td>
                                     <td class="fw-medium">{{ $column->column_name }}</td>
-                                    <td><span class="badge bg-soft-primary">{{ \App\Models\DatasetColumn::TYPES[$column->assigned_type] ?? $column->assigned_type }}</span></td>
+                                    <td>
+                                        <span class="badge bg-soft-primary">{{ \App\Models\DatasetColumn::TYPES[$column->format_type] ?? $column->format_type }}</span>
+                                        @if ($column->format_type === 'custom_currency' && $column->currency_symbol)
+                                            <span class="small text-secondary ms-1">({{ $column->currency_symbol }})</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-end text-secondary">{{ $limits['uses_width'] ? $column->width : '-' }}</td>
+                                    <td class="text-end text-secondary">{{ $limits['uses_decimals'] ? $column->decimals : '-' }}</td>
                                     <td class="text-secondary">{{ \App\Models\DatasetColumn::SCALES[$column->measurement_scale] ?? '-' }}</td>
                                     <td class="text-secondary">{{ $column->variable_role === 'none' ? '-' : (\App\Models\DatasetColumn::ROLES[$column->variable_role] ?? '-') }}</td>
                                     <td>

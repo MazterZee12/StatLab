@@ -5,6 +5,7 @@
 @php
     $isAdminView = auth()->user()->isAdmin();
     $fmt = fn ($v, $d = 2) => \App\Services\Dataset\StatisticsCalculator::format($v, $d);
+    $columnList = isset($columns) ? $columns->values() : collect();
 @endphp
 
 @section('content')
@@ -307,11 +308,12 @@
                         @foreach ($previewRows as $i => $row)
                             <tr>
                                 <td class="rownum">{{ $i + 1 }}</td>
-                                @foreach ($row as $cell)
+                                @foreach ($row as $c => $cell)
                                     @if ($cell === null || trim($cell) === '')
                                         <td class="text-secondary fst-italic">kosong</td>
                                     @else
-                                        <td class="text-nowrap">{{ \Illuminate\Support\Str::limit($cell, 60) }}</td>
+                                        @php $shown = \App\Services\Dataset\VariableFormatter::display($cell, $columnList[$c] ?? new \stdClass); @endphp
+                                        <td class="text-nowrap" @if ($shown !== trim($cell)) title="Nilai asli: {{ $cell }}" @endif>{{ \Illuminate\Support\Str::limit($shown, 60) }}</td>
                                     @endif
                                 @endforeach
                             </tr>

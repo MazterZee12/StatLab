@@ -9,10 +9,12 @@ use App\Models\Activity;
 use App\Models\Dataset;
 use App\Models\DatasetColumn;
 use App\Services\Dataset\ColumnProfiler;
+use App\Services\Dataset\ColumnProjector;
 use App\Services\Dataset\DatasetCleaner;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReader;
 use App\Services\Dataset\DatasetReadException;
+use App\Services\Dataset\VariableEditor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -156,36 +158,94 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function columns(Dataset $dataset): View
     {
+        $columns = $dataset->columns;
+
         return view('datasets.columns', [
             'dataset' => $dataset,
-            'columns' => $dataset->columns,
+            'columns' => $columns,
+            'rows' => $this->variableRows($columns),
         ]);
     }
 
-    public function updateColumns(UpdateColumnsRequest $request, Dataset $dataset): RedirectResponse
+    public function updateColumns(UpdateColumnsRequest $request, Dataset $dataset, VariableEditor $editor): RedirectResponse
     {
-        DB::transaction(function () use ($request, $dataset) {
-            foreach ($request->validated('columns') as $columnId => $attributes) {
-                DatasetColumn::query()
-                    ->where('dataset_id', $dataset->id)
-                    ->whereKey($columnId)
-                    ->update([
-                        'assigned_type' => $attributes['assigned_type'],
-                        'measurement_scale' => $attributes['measurement_scale'],
-                        'variable_role' => $attributes['variable_role'],
-                    ]);
-            }
+        $result = $editor->apply($dataset, $request->orderedColumns(), $request->deletedIds());
 
-            if ($dataset->status === 'uploaded') {
-                $dataset->update(['status' => 'configured']);
-            }
+        $summary = ($result['updated'] + $result['added']).' variabel disimpan';
+        if ($result['added'] > 0) {
+            $summary .= ' · '.$result['added'].' ditambah';
+        }
+        if ($result['deleted'] > 0) {
+            $summary .= ' · '.$result['deleted'].' dihapus';
+        }
 
-            Activity::record($request->user()->id, 'configured', $dataset, count($request->validated('columns')).' variabel disimpan');
-        });
+        Activity::record($request->user()->id, 'configured', $dataset, $summary, $result);
 
         return redirect()
             ->to(route('datasets.show', $dataset).'#variabel')
-            ->with('success', 'Pengaturan variabel disimpan.');
+            ->with('success', 'Pengaturan variabel disimpan ('.$summary.').');
+    }
+
+    /**
+     * Baris untuk tabel Atur variabel. Bila penyimpanan sebelumnya gagal validasi, isian pengguna
+     * (termasuk variabel baru dan yang ditandai hapus) dipulihkan dari old input.
+     *
+     * @param  \Illuminate\Support\Collection<int, DatasetColumn>  $columns
+     * @return array<int, array<string, mixed>>
+     */
+    private function variableRows($columns): array
+    {
+        $fields = ['column_name', 'format_type', 'width', 'decimals', 'currency_symbol', 'measurement_scale', 'variable_role'];
+        $byId = $columns->keyBy('id');
+        $old = old('columns');
+        $rows = [];
+
+        $fromModel = fn (DatasetColumn $c) => [
+            'key' => $c->id,
+            'is_new' => false,
+            'deleted' => false,
+            'detected_type' => $c->detected_type,
+            'column_name' => $c->column_name,
+            'format_type' => $c->format_type,
+            'width' => $c->width,
+            'decimals' => $c->decimals,
+            'currency_symbol' => $c->currency_symbol,
+            'measurement_scale' => $c->measurement_scale,
+            'variable_role' => $c->variable_role,
+        ];
+
+        if (! is_array($old)) {
+            return $columns->map($fromModel)->values()->all();
+        }
+
+        foreach ($old as $key => $input) {
+            $model = is_int($key) ? $byId->get($key) : null;
+            $isNew = $model === null;
+
+            if ($isNew && ! (is_string($key) && preg_match('/^new_\d+$/', $key))) {
+                continue;
+            }
+
+            $row = $isNew
+                ? ['key' => $key, 'is_new' => true, 'deleted' => false, 'detected_type' => null]
+                : $fromModel($model);
+
+            foreach ($fields as $field) {
+                if (is_array($input) && array_key_exists($field, $input)) {
+                    $row[$field] = $input[$field];
+                }
+            }
+
+            $rows[] = $row;
+        }
+
+        foreach ((array) old('deleted_ids', []) as $id) {
+            if ($byId->has((int) $id)) {
+                $rows[] = ['deleted' => true] + $fromModel($byId->get((int) $id));
+            }
+        }
+
+        return $rows;
     }
 
     public function clean(
@@ -208,10 +268,15 @@ class DatasetController extends Controller implements HasMiddleware
             return back()->with('error', $e->getMessage());
         }
 
+        // Susun data sesuai variabel saat ini (nama, urutan, variabel yang dihapus/ditambah).
         $columns = $dataset->columns()->get();
-        $types = $columns->pluck('assigned_type')->all();
+        $data = (new ColumnProjector)->project($original['rows'], $columns, ColumnProjector::FROM_SOURCE);
+        $headers = $data['headers'];
 
-        $result = $cleaner->clean($original['headers'], $original['rows'], $types, $request->options());
+        // Restricted numeric diperlakukan sebagai teks agar nol di depan ("007") tidak hilang.
+        $types = $columns->map(fn (DatasetColumn $c) => $c->format_type === 'restricted_numeric' ? 'text' : $c->assigned_type)->all();
+
+        $result = $cleaner->clean($headers, $data['rows'], $types, $request->options());
 
         if ($result['rows'] === []) {
             return redirect()
@@ -224,9 +289,9 @@ class DatasetController extends Controller implements HasMiddleware
         $relative = "{$directory}/cleaned_{$dataset->id}_".now()->format('YmdHis').'.csv';
 
         $disk->makeDirectory($directory);
-        $cleaner->writeCsv($disk->path($relative), $original['headers'], $result['rows']);
+        $cleaner->writeCsv($disk->path($relative), $headers, $result['rows']);
 
-        $stats = $profiler->profile($original['headers'], $result['rows']);
+        $stats = $profiler->profile($headers, $result['rows']);
         $previousCleaned = $dataset->cleaned_path;
 
         DB::transaction(function () use ($dataset, $columns, $stats, $result, $relative) {
@@ -237,8 +302,11 @@ class DatasetController extends Controller implements HasMiddleware
                 'cleaning_log' => $result['log'],
             ]);
 
+            // File hasil bersih memuat seluruh variabel saat ini sesuai urutan position,
+            // jadi indeks kolom di file itu = urutan variabel.
             foreach ($columns->values() as $i => $column) {
                 $column->update([
+                    'cleaned_index' => $i,
                     'missing_count' => $stats[$i]['missing_count'],
                     'unique_count' => $stats[$i]['unique_count'],
                 ]);
