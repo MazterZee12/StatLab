@@ -14,9 +14,23 @@
             <p class="lead text-secondary mx-auto mb-4" style="max-width: 620px">
                 Unggah dataset, periksa kualitasnya, bersihkan, lalu analisis dan visualisasikan hasilnya di satu tempat.
             </p>
-            <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="btn btn-primary btn-lg px-4">
-                {{ auth()->check() ? 'Buka dashboard' : 'Mulai sekarang' }} <i class="bi bi-arrow-right ms-1"></i>
-            </a>
+            @auth
+                <a href="{{ route('dashboard') }}" class="btn btn-primary btn-lg px-4">
+                    Buka dashboard <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            @else
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{{ route('login') }}" class="btn btn-primary btn-lg px-4">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
+                    </a>
+                    <a href="{{ route('register') }}" class="btn btn-outline-primary btn-lg px-4">
+                        Daftar sebagai Researcher
+                    </a>
+                </div>
+                <p class="small text-secondary mt-3 mb-0">
+                    Untuk melihat atau mengunggah dataset, Anda perlu masuk terlebih dahulu.
+                </p>
+            @endauth
         </div>
     </section>
 

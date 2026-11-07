@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(auth()->user()->isAdmin() ? 'layouts.admin' : 'layouts.app')
 
 @section('title', $dataset->name)
 
@@ -7,12 +7,13 @@
     $options = $log['options'] ?? [];
     $cells = max(1, $dataset->total_rows * $dataset->total_columns);
     $missingPercent = round($missingCells / $cells * 100, 1);
+    $isAdminView = auth()->user()->isAdmin();
 @endphp
 
 @section('content')
     {{-- Header --}}
     <div class="mb-4">
-        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
+        <a href="{{ $isAdminView ? route('admin.datasets.index') : route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
 
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
             <div>
@@ -26,13 +27,17 @@
                     @if ($dataset->sheet_name) &middot; sheet "{{ $dataset->sheet_name }}" @endif
                     &middot; {{ $dataset->formatted_size }}
                     &middot; diunggah {{ $dataset->created_at->diffForHumans() }}
+                    @if ($dataset->user) oleh {{ $dataset->user->name }} @endif
                 </p>
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-sliders me-1"></i> Atur variabel
-                </a>
+                @can('update', $dataset)
+                    <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-sliders me-1"></i> Atur variabel
+                    </a>
+                @endcan
+                @can('download', $dataset)
                 <div class="dropdown">
                     <button class="btn btn-light border btn-sm dropdown-toggle" data-bs-toggle="dropdown">
                         <i class="bi bi-download me-1"></i> Unduh
@@ -44,12 +49,15 @@
                         @endif
                     </ul>
                 </div>
-                <form method="POST" action="{{ route('datasets.destroy', $dataset) }}"
-                      onsubmit="return confirm('Hapus dataset ini beserta file-nya? Tindakan ini tidak dapat dibatalkan.')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i> Hapus</button>
-                </form>
+                @endcan
+                @can('delete', $dataset)
+                    <form method="POST" action="{{ route('datasets.destroy', $dataset) }}"
+                          onsubmit="return confirm('Hapus dataset ini beserta file-nya? Tindakan ini tidak dapat dibatalkan.')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i> Hapus</button>
+                    </form>
+                @endcan
             </div>
         </div>
     </div>
@@ -83,6 +91,7 @@
                 <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pratinjau" type="button">Pratinjau data</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#variabel" type="button">Variabel</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pembersihan" type="button">Pembersihan</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#riwayat" type="button">Riwayat</button></li>
             </ul>
         </div>
 
@@ -171,6 +180,7 @@
                         <h6 class="fw-semibold mb-1">Opsi pembersihan</h6>
                         <p class="small text-secondary">Pembersihan selalu dimulai dari file asli, jadi aman diulang dengan opsi berbeda.</p>
 
+                        @can('update', $dataset)
                         <form method="POST" action="{{ route('datasets.clean', $dataset) }}">
                             @csrf
 
@@ -219,6 +229,11 @@
 
                             <button class="btn btn-primary"><i class="bi bi-magic me-1"></i> Jalankan pembersihan</button>
                         </form>
+                        @else
+                            <div class="alert alert-secondary small mb-0">
+                                <i class="bi bi-eye me-1"></i> Mode pengawasan: hanya researcher pemilik dataset yang dapat menjalankan pembersihan.
+                            </div>
+                        @endcan
                     </div>
 
                     <div class="col-lg-5 p-4 border-start-lg bg-light" style="border-radius: 0 0 1rem 0">
@@ -244,9 +259,11 @@
                                 @endforeach
                             @endif
 
-                            <a href="{{ route('datasets.download', [$dataset, 'version' => 'cleaned']) }}" class="btn btn-outline-primary btn-sm mt-3">
-                                <i class="bi bi-download me-1"></i> Unduh hasil bersih
-                            </a>
+                            @can('download', $dataset)
+                                <a href="{{ route('datasets.download', [$dataset, 'version' => 'cleaned']) }}" class="btn btn-outline-primary btn-sm mt-3">
+                                    <i class="bi bi-download me-1"></i> Unduh hasil bersih
+                                </a>
+                            @endcan
                         @else
                             <div class="empty-state py-4">
                                 <i class="bi bi-stars"></i>
@@ -255,6 +272,24 @@
                         @endif
                     </div>
                 </div>
+            </div>
+
+            {{-- Riwayat dataset ini --}}
+            <div class="tab-pane fade" id="riwayat">
+                @forelse ($activities as $activity)
+                    <div class="d-flex align-items-start gap-3 px-3 py-3 border-bottom">
+                        <span class="bg-soft-{{ $activity->color }} rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px">
+                            <i class="bi {{ $activity->icon }}"></i>
+                        </span>
+                        <div class="flex-grow-1">
+                            <div class="fw-medium">{{ $activity->label }}</div>
+                            @if ($activity->description) <div class="small text-secondary">{{ $activity->description }}</div> @endif
+                        </div>
+                        <span class="small text-secondary text-nowrap">{{ $activity->created_at->format('d M Y H:i') }}</span>
+                    </div>
+                @empty
+                    <div class="empty-state py-4"><i class="bi bi-clock-history"></i><p class="mt-2 mb-0">Belum ada riwayat.</p></div>
+                @endforelse
             </div>
         </div>
     </div>

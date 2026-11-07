@@ -11,6 +11,13 @@
                     <p class="text-secondary mb-0">Masuk untuk mengelola dataset Anda.</p>
                 </div>
 
+                @if (session()->has('url.intended') && ! $errors->any())
+                    <div class="alert alert-info small d-flex gap-2">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Anda perlu masuk untuk melihat atau mengelola dataset.</div>
+                    </div>
+                @endif
+
                 <div class="card shadow-sm">
                     <div class="card-body p-4">
                         <form method="POST" action="{{ route('login') }}">
@@ -37,6 +44,10 @@
                         </form>
                     </div>
                 </div>
+
+                <p class="text-center text-secondary small mt-3 mb-0">
+                    Belum punya akun? <a href="{{ route('register') }}" class="fw-medium text-decoration-none">Daftar sebagai Researcher</a>
+                </p>
             </div>
         </div>
     </div>

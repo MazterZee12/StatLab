@@ -20,6 +20,7 @@
                 @auth
                     <a class="btn btn-primary btn-sm px-3" href="{{ route('dashboard') }}">Dashboard</a>
                 @else
+                    <a class="btn btn-outline-primary btn-sm px-3 me-1" href="{{ route('register') }}">Daftar</a>
                     <a class="btn btn-primary btn-sm px-3" href="{{ route('login') }}">Masuk</a>
                 @endauth
             </div>

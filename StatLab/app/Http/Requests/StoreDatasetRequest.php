@@ -8,7 +8,8 @@ class StoreDatasetRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        // Guest sudah dicegat middleware 'auth'; di sini hanya perlu role yang boleh mengunggah.
+        return $this->user()?->can('create', \App\Models\Dataset::class) ?? false;
     }
 
     /** @return array<string, array<int, string>> */

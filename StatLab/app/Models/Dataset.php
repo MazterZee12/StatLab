@@ -44,6 +44,11 @@ class Dataset extends Model
         return $this->hasMany(DatasetColumn::class)->orderBy('position');
     }
 
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
     public function analysisRuns(): HasMany
     {
         return $this->hasMany(AnalysisRun::class);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CleanDatasetRequest;
 use App\Http\Requests\StoreDatasetRequest;
 use App\Http\Requests\UpdateColumnsRequest;
+use App\Models\Activity;
 use App\Models\Dataset;
 use App\Models\DatasetColumn;
 use App\Services\Dataset\ColumnProfiler;
@@ -28,15 +29,24 @@ class DatasetController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:view,dataset', only: ['show', 'download']),
+            new Middleware('can:create,'.Dataset::class, only: ['create', 'store']),
+            new Middleware('can:view,dataset', only: ['show']),
+            new Middleware('can:download,dataset', only: ['download']),
             new Middleware('can:update,dataset', only: ['columns', 'updateColumns', 'clean']),
             new Middleware('can:delete,dataset', only: ['destroy']),
         ];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
-        $datasets = $request->user()->datasets()
+        $user = $request->user();
+
+        // Admin punya halaman sendiri untuk melihat semua dataset.
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.datasets.index');
+        }
+
+        $datasets = $user->datasets()
             ->when($request->string('q')->toString(), function ($query, string $keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('name', 'like', "%{$keyword}%")
@@ -94,6 +104,11 @@ class DatasetController extends Controller implements HasMiddleware
 
                 $dataset->columns()->createMany($columns);
 
+                Activity::record($request->user()->id, 'uploaded', $dataset, $file->getClientOriginalName(), [
+                    'rows' => count($data['rows']),
+                    'columns' => count($data['headers']),
+                ]);
+
                 return $dataset;
             });
         } catch (DatasetReadException $e) {
@@ -113,7 +128,7 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function show(Dataset $dataset, DatasetReader $reader): View
     {
-        $dataset->load('columns');
+        $dataset->load('columns', 'user');
 
         $headers = [];
         $rows = [];
@@ -129,6 +144,7 @@ class DatasetController extends Controller implements HasMiddleware
 
         return view('datasets.show', [
             'dataset' => $dataset,
+            'activities' => $dataset->activities()->latest('created_at')->latest('id')->limit(50)->get(),
             'columns' => $dataset->columns,
             'headers' => $headers,
             'rows' => $rows,
@@ -162,6 +178,8 @@ class DatasetController extends Controller implements HasMiddleware
             if ($dataset->status === 'uploaded') {
                 $dataset->update(['status' => 'configured']);
             }
+
+            Activity::record($request->user()->id, 'configured', $dataset, count($request->validated('columns')).' variabel disimpan');
         });
 
         return redirect()
@@ -224,6 +242,14 @@ class DatasetController extends Controller implements HasMiddleware
                     'unique_count' => $stats[$i]['unique_count'],
                 ]);
             }
+
+            Activity::record(
+                $dataset->user_id,
+                'cleaned',
+                $dataset,
+                'Baris '.number_format($result['log']['rows_before'] ?? 0).' → '.number_format(count($result['rows'])),
+                ['options' => $result['log']['options'] ?? null],
+            );
         });
 
         if ($previousCleaned) {
@@ -250,14 +276,24 @@ class DatasetController extends Controller implements HasMiddleware
         return $disk->download($path, $filename);
     }
 
-    public function destroy(Dataset $dataset): RedirectResponse
+    public function destroy(Request $request, Dataset $dataset): RedirectResponse
     {
+        $byAdmin = $request->user()->id !== $dataset->user_id;
+
+        // Dicatat atas nama pemilik, supaya muncul di riwayatnya (dataset_id jadi null setelah dihapus).
+        Activity::record(
+            $dataset->user_id,
+            'deleted',
+            $dataset,
+            $byAdmin ? 'Dihapus oleh admin ('.$request->user()->name.')' : $dataset->original_filename,
+        );
+
         Storage::disk('local')->delete(array_filter([$dataset->stored_path, $dataset->cleaned_path]));
 
         $dataset->delete();
 
         return redirect()
-            ->route('datasets.index')
+            ->route($byAdmin ? 'admin.datasets.index' : 'datasets.index')
             ->with('success', 'Dataset dihapus.');
     }
 

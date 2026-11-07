@@ -6,11 +6,16 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h1 class="page-title h3">Halo, {{ Str::before(auth()->user()->name, ' ') }}</h1>
-            <p class="page-sub">Ringkasan dataset dan analisis terbaru Anda.</p>
+            <p class="page-sub">Ringkasan dataset dan aktivitas terbaru Anda.</p>
         </div>
-        <a href="{{ route('datasets.create') }}" class="btn btn-primary">
-            <i class="bi bi-cloud-arrow-up me-1"></i> Unggah dataset
-        </a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('history.index') }}" class="btn btn-light border">
+                <i class="bi bi-clock-history me-1"></i> Riwayat
+            </a>
+            <a href="{{ route('datasets.create') }}" class="btn btn-primary">
+                <i class="bi bi-cloud-arrow-up me-1"></i> Unggah dataset
+            </a>
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
@@ -43,7 +48,7 @@
                 </div>
                 @forelse ($latestDatasets as $dataset)
                     <a href="{{ route('datasets.show', $dataset) }}"
-                        class="d-flex justify-content-between align-items-center px-3 py-3 text-decoration-none text-body border-bottom">
+                       class="d-flex justify-content-between align-items-center px-3 py-3 text-decoration-none text-body border-bottom">
                         <div class="overflow-hidden">
                             <div class="fw-medium text-truncate">{{ $dataset->name }}</div>
                             <div class="small text-secondary">
@@ -65,17 +70,25 @@
 
         <div class="col-lg-5">
             <div class="card h-100">
-                <div class="card-header py-3 fw-semibold">Analisis terbaru</div>
+                <div class="card-header d-flex justify-content-between align-items-center py-3">
+                    <span class="fw-semibold">Riwayat terakhir</span>
+                    <a href="{{ route('history.index') }}" class="small text-decoration-none">Lihat semua</a>
+                </div>
                 <div class="card-body">
-                    @forelse ($latestRuns as $run)
-                        <div class="d-flex justify-content-between border-bottom py-2">
-                            <span>{{ $run->dataset->name }} &middot; {{ $run->analysis_type }}</span>
-                            <span class="text-secondary small">{{ $run->created_at->format('d M Y H:i') }}</span>
+                    @forelse ($latestActivities as $activity)
+                        <div class="d-flex align-items-start gap-2 border-bottom py-2">
+                            <span class="bg-soft-{{ $activity->color }} rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:28px;height:28px;font-size:.8rem">
+                                <i class="bi {{ $activity->icon }}"></i>
+                            </span>
+                            <div class="flex-grow-1 overflow-hidden small">
+                                <div class="text-truncate"><span class="fw-medium">{{ $activity->dataset_name }}</span></div>
+                                <div class="text-secondary">{{ $activity->label }} &middot; {{ $activity->created_at->diffForHumans() }}</div>
+                            </div>
                         </div>
                     @empty
                         <div class="empty-state py-4">
-                            <i class="bi bi-graph-up"></i>
-                            <p class="mt-2 mb-0">Belum ada analisis.<br>Fitur analisis akan segera hadir.</p>
+                            <i class="bi bi-clock-history"></i>
+                            <p class="mt-2 mb-0">Belum ada riwayat.</p>
                         </div>
                     @endforelse
                 </div>

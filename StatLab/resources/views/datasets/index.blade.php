@@ -2,10 +2,12 @@
 
 @section('title', 'Dataset')
 
+@php $filtered = request()->hasAny(['q', 'status']); @endphp
+
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <h1 class="page-title h3">Dataset</h1>
+            <h1 class="page-title h3">Dataset saya</h1>
             <p class="page-sub">Kelola data penelitian yang sudah Anda unggah.</p>
         </div>
         <a href="{{ route('datasets.create') }}" class="btn btn-primary">
@@ -30,7 +32,7 @@
         </div>
         <div class="col-auto d-flex gap-2">
             <button class="btn btn-outline-primary">Cari</button>
-            @if (request()->hasAny(['q', 'status']))
+            @if ($filtered)
                 <a href="{{ route('datasets.index') }}" class="btn btn-light border">Reset</a>
             @endif
         </div>
@@ -41,9 +43,9 @@
             <div class="empty-state">
                 <i class="bi bi-database-add"></i>
                 <p class="mt-2 mb-3">
-                    {{ request()->hasAny(['q', 'status']) ? 'Tidak ada dataset yang cocok dengan pencarian.' : 'Belum ada dataset. Unggah file CSV atau Excel untuk memulai.' }}
+                    {{ $filtered ? 'Tidak ada dataset yang cocok dengan pencarian.' : 'Belum ada dataset. Unggah file CSV atau Excel untuk memulai.' }}
                 </p>
-                @unless (request()->hasAny(['q', 'status']))
+                @unless ($filtered)
                     <a href="{{ route('datasets.create') }}" class="btn btn-primary btn-sm">Unggah dataset</a>
                 @endunless
             </div>
