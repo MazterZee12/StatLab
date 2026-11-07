@@ -24,15 +24,29 @@
                             @csrf
 
                             <div class="mb-3">
-                                <label for="email" class="form-label fw-medium">Email</label>
-                                <input id="email" type="email" name="email" value="{{ old('email') }}"
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <label for="email" class="form-label fw-medium">Email</label>
+                                    <span class="char-count" data-count-for="email" data-max="255">0/255</span>
+                                </div>
+                                <input id="email" type="email" name="email" value="{{ old('email') }}" maxlength="255"
+                                       autocomplete="email"
                                        class="form-control @error('email') is-invalid @enderror" required autofocus>
                                 @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
 
                             <div class="mb-3">
-                                <label for="password" class="form-label fw-medium">Password</label>
-                                <input id="password" type="password" name="password" class="form-control" required>
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <label for="password" class="form-label fw-medium">Password</label>
+                                    <span class="char-count" data-count-for="password" data-max="128">0/128</span>
+                                </div>
+                                <div class="input-group">
+                                    <input id="password" type="password" name="password" maxlength="128"
+                                           autocomplete="current-password" class="form-control" required>
+                                    <button type="button" class="btn toggle-password" data-target="password"
+                                            aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="form-check mb-4">
@@ -52,3 +66,35 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+
+    document.querySelectorAll('[data-count-for]').forEach((el) => {
+        const input = $(el.dataset.countFor);
+        const max = parseInt(el.dataset.max, 10);
+        const update = () => {
+            el.textContent = input.value.length + '/' + max;
+            el.classList.toggle('is-limit', input.value.length >= max);
+        };
+        input.addEventListener('input', update);
+        update();
+    });
+
+    document.querySelectorAll('.toggle-password').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const input = $(btn.dataset.target);
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            const label = show ? 'Sembunyikan password' : 'Tampilkan password';
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('title', label);
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        });
+    });
+})();
+</script>
+@endpush

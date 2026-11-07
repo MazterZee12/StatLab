@@ -84,4 +84,15 @@
     /* Halaman publik */
     .hero { background: radial-gradient(1200px 400px at 50% -10%, #e0e7ff 0%, transparent 70%); }
     .step-num { width: 38px; height: 38px; border-radius: 50%; background: #eef2ff; color: #4f46e5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+
+    /* Form auth: hitungan karakter, tombol mata, kekuatan password */
+    .char-count { font-size: .75rem; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .char-count.is-limit { color: #d97706; font-weight: 600; }
+    .toggle-password { border-color: var(--bs-border-color); color: #64748b; background: #fff; }
+    .toggle-password:hover, .toggle-password:focus { background: #f8fafc; color: #4f46e5; border-color: var(--bs-border-color); }
+    .strength-bars { display: flex; gap: .3rem; }
+    .strength-bars span { flex: 1; height: 5px; border-radius: 99px; background: #e2e8f0; transition: background .2s; }
+    .strength-rules { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: .15rem .75rem; font-size: .75rem; color: #94a3b8; }
+    .strength-rules li.ok { color: #16a34a; }
+    .strength-rules li i { margin-right: .25rem; }
 </style>
