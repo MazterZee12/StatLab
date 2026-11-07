@@ -37,6 +37,9 @@
                     <i class="bi bi-bar-chart-line me-1"></i> Dashboard analisis
                 </a>
                 @can('update', $dataset)
+                    <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-pencil-square me-1"></i> Edit data
+                    </a>
                     <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-light border btn-sm">
                         <i class="bi bi-sliders me-1"></i> Atur variabel
                     </a>
@@ -48,6 +51,9 @@
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><a class="dropdown-item" href="{{ route('datasets.download', $dataset) }}">File asli</a></li>
+                        @if ($dataset->hasEdits())
+                            <li><a class="dropdown-item" href="{{ route('datasets.download', [$dataset, 'version' => 'edited']) }}">Salinan hasil edit (CSV)</a></li>
+                        @endif
                         @if ($dataset->isCleaned())
                             <li><a class="dropdown-item" href="{{ route('datasets.download', [$dataset, 'version' => 'cleaned']) }}">Hasil pembersihan (CSV)</a></li>
                         @endif
@@ -72,7 +78,7 @@
             ['Baris', number_format($dataset->total_rows), 'bi-list-ol', 'primary'],
             ['Variabel', number_format($dataset->total_columns), 'bi-columns-gap', 'info'],
             ['Sel kosong', number_format($missingCells).' ('.$missingPercent.'%)', 'bi-exclamation-circle', $missingCells > 0 ? 'warning' : 'success'],
-            ['Versi aktif', $dataset->isCleaned() ? 'Hasil bersih' : 'File asli', 'bi-layers', 'success'],
+            ['Versi aktif', $dataset->version_label, 'bi-layers', 'success'],
         ] as [$label, $value, $icon, $color])
             <div class="col-6 col-xl-3">
                 <div class="card stat-card h-100">
@@ -102,6 +108,24 @@
         <div class="tab-content">
             {{-- Pratinjau --}}
             <div class="tab-pane fade show active" id="pratinjau">
+                @can('update', $dataset)
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom bg-light">
+                        <span class="small text-secondary">
+                            Ganti, hapus, atau tambah data, termasuk mengisi sel yang kosong
+                            @if ($missingCells > 0) (<strong class="text-warning-emphasis">{{ number_format($missingCells) }} sel kosong</strong>) @endif.
+                        </span>
+                        <div class="d-flex gap-2">
+                            @if ($missingCells > 0)
+                                <a href="{{ route('datasets.data', [$dataset, 'missing' => 1]) }}" class="btn btn-light border btn-sm">
+                                    <i class="bi bi-exclamation-circle me-1"></i> Lihat sel kosong
+                                </a>
+                            @endif
+                            <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
+                                <i class="bi bi-pencil-square me-1"></i> Edit data
+                            </a>
+                        </div>
+                    </div>
+                @endcan
                 @if ($previewError)
                     <div class="alert alert-danger m-3">{{ $previewError }}</div>
                 @else
@@ -201,7 +225,14 @@
                 <div class="row g-0">
                     <div class="col-lg-7 p-4">
                         <h6 class="fw-semibold mb-1">Opsi pembersihan</h6>
-                        <p class="small text-secondary">Pembersihan selalu dimulai dari file asli, jadi aman diulang dengan opsi berbeda.</p>
+                        <p class="small text-secondary">
+                            @if ($dataset->hasEdits())
+                                Pembersihan dimulai dari salinan hasil edit Anda (bukan dari hasil bersih sebelumnya), jadi aman diulang dengan opsi berbeda.
+                                Perubahan yang dibuat langsung pada hasil bersih akan tergantikan.
+                            @else
+                                Pembersihan selalu dimulai dari file asli, jadi aman diulang dengan opsi berbeda.
+                            @endif
+                        </p>
 
                         @can('update', $dataset)
                         <form method="POST" action="{{ route('datasets.clean', $dataset) }}">

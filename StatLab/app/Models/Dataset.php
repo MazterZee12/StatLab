@@ -25,7 +25,7 @@ class Dataset extends Model
     ];
 
     protected $fillable = [
-        'user_id', 'name', 'original_filename', 'stored_path', 'cleaned_path',
+        'user_id', 'name', 'original_filename', 'stored_path', 'cleaned_path', 'edited_path',
         'file_format', 'sheet_name', 'encoding', 'delimiter', 'file_size',
         'total_rows', 'total_columns', 'status', 'cleaning_log',
     ];
@@ -67,6 +67,17 @@ class Dataset extends Model
     protected function formattedSize(): Attribute
     {
         return Attribute::get(fn () => Number::fileSize((int) $this->file_size, precision: 1));
+    }
+
+    /** Nama versi data yang sedang dipakai (untuk tampilan). */
+    protected function versionLabel(): Attribute
+    {
+        return Attribute::get(fn () => $this->isCleaned() ? 'Hasil bersih' : ($this->hasEdits() ? 'Hasil edit' : 'File asli'));
+    }
+
+    public function hasEdits(): bool
+    {
+        return filled($this->edited_path);
     }
 
     public function isCleaned(): bool

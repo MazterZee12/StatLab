@@ -17,10 +17,12 @@ final class ColumnProjector
 
     public const FROM_CLEANED = 'cleaned_index';
 
+    public const FROM_EDITED = 'edited_index';
+
     /**
      * @param  array<int, array<int, string|null>>  $rows
      * @param  Collection<int, \App\Models\DatasetColumn>  $columns  urut berdasarkan position
-     * @param  self::FROM_SOURCE|self::FROM_CLEANED  $from
+     * @param  self::FROM_SOURCE|self::FROM_CLEANED|self::FROM_EDITED  $from
      * @return array{headers: array<int, string>, rows: array<int, array<int, string|null>>}
      */
     public function project(array $rows, Collection $columns, string $from = self::FROM_SOURCE): array

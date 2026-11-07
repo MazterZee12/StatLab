@@ -20,7 +20,7 @@
                 <h1 class="page-title h3">Analisis: {{ $dataset->name }}</h1>
                 <p class="page-sub">
                     {{ $dataset->original_filename }}
-                    &middot; versi {{ $dataset->isCleaned() ? 'hasil pembersihan' : 'file asli' }}
+                    &middot; versi {{ mb_strtolower($dataset->version_label) }}
                     <span class="print-only">&middot; dicetak {{ now()->format('d M Y H:i') }}</span>
                 </p>
             </div>

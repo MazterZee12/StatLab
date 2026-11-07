@@ -55,7 +55,7 @@ class DatasetColumn extends Model
     ];
 
     protected $fillable = [
-        'dataset_id', 'position', 'source_index', 'cleaned_index', 'column_name',
+        'dataset_id', 'position', 'source_index', 'cleaned_index', 'edited_index', 'column_name',
         'detected_type', 'format_type', 'width', 'decimals', 'currency_symbol',
         'assigned_type', 'measurement_scale', 'variable_role', 'missing_count', 'unique_count',
     ];

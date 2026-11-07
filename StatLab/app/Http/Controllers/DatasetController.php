@@ -10,12 +10,15 @@ use App\Models\Dataset;
 use App\Models\DatasetColumn;
 use App\Services\Dataset\ColumnProfiler;
 use App\Services\Dataset\ColumnProjector;
+use App\Services\Dataset\DataEditException;
+use App\Services\Dataset\DataEditor;
 use App\Services\Dataset\DatasetCleaner;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReader;
 use App\Services\Dataset\DatasetReadException;
 use App\Services\Dataset\VariableEditor;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -35,7 +38,7 @@ class DatasetController extends Controller implements HasMiddleware
             new Middleware('can:create,'.Dataset::class, only: ['create', 'store']),
             new Middleware('can:view,dataset', only: ['show']),
             new Middleware('can:download,dataset', only: ['download']),
-            new Middleware('can:update,dataset', only: ['columns', 'updateColumns', 'clean']),
+            new Middleware('can:update,dataset', only: ['columns', 'updateColumns', 'clean', 'data', 'updateData']),
             new Middleware('can:delete,dataset', only: ['destroy']),
         ];
     }
@@ -152,6 +155,7 @@ class DatasetController extends Controller implements HasMiddleware
             'headers' => $headers,
             'rows' => $rows,
             'previewError' => $previewError,
+            'activeLayer' => (new DatasetLoader($reader))->layer($dataset),
             'missingCells' => (int) $dataset->columns->sum('missing_count'),
         ]);
     }
@@ -248,6 +252,89 @@ class DatasetController extends Controller implements HasMiddleware
         return $rows;
     }
 
+    /** Editor data: tabel yang bisa diubah, dengan halaman dan filter "baris berisi sel kosong". */
+    public function data(Request $request, Dataset $dataset, DataEditor $editor): View
+    {
+        $dataset->load('columns');
+
+        $onlyMissing = $request->boolean('missing');
+        $page = null;
+        $error = null;
+
+        try {
+            $page = $editor->page($dataset, (int) $request->query('page', 1), DataEditor::PER_PAGE, $onlyMissing);
+        } catch (DatasetReadException $e) {
+            $error = $e->getMessage();
+        }
+
+        return view('datasets.data', [
+            'dataset' => $dataset,
+            'columns' => $dataset->columns->values(),
+            'page' => $page,
+            'error' => $error,
+            'onlyMissing' => $onlyMissing,
+            'version' => $editor->version($dataset),
+            'perPage' => DataEditor::PER_PAGE,
+        ]);
+    }
+
+    /**
+     * Menyimpan perubahan dari editor data (JSON): sel diganti/dikosongkan/diisi, baris dihapus, baris baru.
+     * Semuanya atomik: satu sel tidak valid membatalkan seluruh penyimpanan.
+     */
+    public function updateData(Request $request, Dataset $dataset, DataEditor $editor): JsonResponse
+    {
+        $validated = $request->validate([
+            'version' => ['required', 'string', 'max:64'],
+            'cells' => ['sometimes', 'array', 'max:'.DataEditor::MAX_CELLS_PER_SAVE],
+            'cells.*.row' => ['required', 'integer', 'min:0'],
+            'cells.*.col' => ['required', 'integer', 'min:0'],
+            'cells.*.value' => ['nullable', 'string', 'max:'.(DataEditor::MAX_CELL_LENGTH + 200)],
+            'deleted_rows' => ['sometimes', 'array', 'max:'.DataEditor::MAX_DELETES_PER_SAVE],
+            'deleted_rows.*' => ['integer', 'min:0'],
+            'inserts' => ['sometimes', 'array', 'max:'.DataEditor::MAX_INSERTS_PER_SAVE],
+            'inserts.*.key' => ['required', 'string', 'max:40'],
+            'inserts.*.after' => ['required', 'integer', 'min:-1'],
+            'inserts.*.values' => ['required', 'array'],
+            'inserts.*.values.*' => ['nullable', 'string', 'max:'.(DataEditor::MAX_CELL_LENGTH + 200)],
+        ]);
+
+        $cells = array_map(fn (array $c) => [
+            'row' => (int) $c['row'],
+            'col' => (int) $c['col'],
+            'value' => $c['value'] ?? '',
+        ], $validated['cells'] ?? []);
+
+        $deleted = array_values(array_unique(array_map('intval', $validated['deleted_rows'] ?? [])));
+
+        $inserts = array_map(fn (array $i) => [
+            'key' => (string) $i['key'],
+            'after' => (int) $i['after'],
+            'values' => $i['values'],
+        ], array_values($validated['inserts'] ?? []));
+
+        try {
+            $summary = $editor->apply($dataset, $validated['version'], $cells, $deleted, $inserts);
+        } catch (DataEditException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors], $e->status);
+        } catch (DatasetReadException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => []], 500);
+        }
+
+        $description = DataEditor::describe($summary);
+
+        if ($summary['updated_cells'] + $summary['deleted_rows'] + $summary['inserted_rows'] > 0) {
+            Activity::record($request->user()->id, 'edited', $dataset, $description, $summary);
+        }
+
+        $message = $description === 'Tidak ada perubahan' ? 'Tidak ada perubahan untuk disimpan.' : 'Perubahan disimpan ('.$description.').';
+
+        // Dipakai pada pemuatan ulang halaman berikutnya (flash).
+        session()->flash('success', $message);
+
+        return response()->json(['message' => $message, 'summary' => $summary]);
+    }
+
     public function clean(
         CleanDatasetRequest $request,
         Dataset $dataset,
@@ -256,21 +343,15 @@ class DatasetController extends Controller implements HasMiddleware
         ColumnProfiler $profiler,
     ): RedirectResponse {
         try {
-            // Selalu mulai dari file asli, sehingga pembersihan bisa diulang dengan opsi berbeda.
-            $original = $reader->read(
-                Storage::disk('local')->path($dataset->stored_path),
-                $dataset->file_format,
-                sheet: $dataset->sheet_name,
-                encoding: $dataset->encoding,
-                delimiter: $dataset->delimiter,
-            );
+            // Mulai dari salinan hasil edit bila ada, jika tidak dari file asli (bukan dari hasil bersih
+            // sebelumnya), sehingga pembersihan bisa diulang dengan opsi berbeda.
+            $columns = $dataset->columns()->get();
+            $dataset->setRelation('columns', $columns);
+            $data = (new DatasetLoader($reader))->loadCleaningBase($dataset);
         } catch (DatasetReadException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        // Susun data sesuai variabel saat ini (nama, urutan, variabel yang dihapus/ditambah).
-        $columns = $dataset->columns()->get();
-        $data = (new ColumnProjector)->project($original['rows'], $columns, ColumnProjector::FROM_SOURCE);
         $headers = $data['headers'];
 
         // Restricted numeric diperlakukan sebagai teks agar nol di depan ("007") tidak hilang.
@@ -332,15 +413,20 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function download(Request $request, Dataset $dataset): StreamedResponse
     {
-        $cleaned = $request->query('version') === 'cleaned';
-        $path = $cleaned ? $dataset->cleaned_path : $dataset->stored_path;
+        $version = $request->query('version');
         $disk = Storage::disk('local');
+
+        [$path, $suffix] = match ($version) {
+            'cleaned' => [$dataset->cleaned_path, '_bersih'],
+            'edited' => [$dataset->edited_path, '_edit'],
+            default => [$dataset->stored_path, null],
+        };
 
         abort_unless($path && $disk->exists($path), 404);
 
-        $filename = $cleaned
-            ? pathinfo($dataset->original_filename, PATHINFO_FILENAME).'_bersih.csv'
-            : $dataset->original_filename;
+        $filename = $suffix === null
+            ? $dataset->original_filename
+            : pathinfo($dataset->original_filename, PATHINFO_FILENAME).$suffix.'.csv';
 
         return $disk->download($path, $filename);
     }
@@ -357,7 +443,7 @@ class DatasetController extends Controller implements HasMiddleware
             $byAdmin ? 'Dihapus oleh admin ('.$request->user()->name.')' : $dataset->original_filename,
         );
 
-        Storage::disk('local')->delete(array_filter([$dataset->stored_path, $dataset->cleaned_path]));
+        Storage::disk('local')->delete(array_filter([$dataset->stored_path, $dataset->cleaned_path, $dataset->edited_path]));
 
         $dataset->delete();
 

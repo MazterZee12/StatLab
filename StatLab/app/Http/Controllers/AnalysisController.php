@@ -108,7 +108,7 @@ class AnalysisController extends Controller implements HasMiddleware
             ['Laporan analisis StatLab', null],
             ['Dataset', $dataset->name],
             ['File', $dataset->original_filename],
-            ['Versi data', $dataset->isCleaned() ? 'Hasil pembersihan' : 'File asli'],
+            ['Versi data', $dataset->version_label],
             ['Dibuat pada', now()->format('d M Y H:i')],
             ['Jumlah baris (semua)', $a['totalCount']],
             ['Jumlah baris (setelah filter)', $a['filteredCount']],

@@ -46,6 +46,8 @@ Route::middleware('auth')->group(function () {
         Route::get('history', [HistoryController::class, 'index'])->name('history.index');
         Route::get('datasets/{dataset}/columns', [DatasetController::class, 'columns'])->name('datasets.columns');
         Route::put('datasets/{dataset}/columns', [DatasetController::class, 'updateColumns'])->name('datasets.columns.update');
+        Route::get('datasets/{dataset}/data', [DatasetController::class, 'data'])->name('datasets.data');
+        Route::put('datasets/{dataset}/data', [DatasetController::class, 'updateData'])->name('datasets.data.update');
         Route::post('datasets/{dataset}/clean', [DatasetController::class, 'clean'])->name('datasets.clean');
     });
 
