@@ -32,8 +32,11 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('datasets.analysis', $dataset) }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-bar-chart-line me-1"></i> Dashboard analisis
+                </a>
                 @can('update', $dataset)
-                    <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm">
+                    <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-light border btn-sm">
                         <i class="bi bi-sliders me-1"></i> Atur variabel
                     </a>
                 @endcan

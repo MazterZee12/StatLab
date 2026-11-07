@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\AnalysisController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatasetController;
@@ -35,6 +36,10 @@ Route::middleware('auth')->group(function () {
     // Dataset: akses per-data diatur DatasetPolicy (researcher = miliknya, admin = lihat/unduh/hapus semua)
     Route::resource('datasets', DatasetController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('datasets/{dataset}/download', [DatasetController::class, 'download'])->name('datasets.download');
+
+    // Analisis & dashboard (hanya baca; akses mengikuti DatasetPolicy::view)
+    Route::get('datasets/{dataset}/analysis', [AnalysisController::class, 'show'])->name('datasets.analysis');
+    Route::get('datasets/{dataset}/analysis/export', [AnalysisController::class, 'export'])->name('datasets.analysis.export');
 
     // Khusus researcher
     Route::middleware(EnsureUserHasRole::class.':researcher')->group(function () {

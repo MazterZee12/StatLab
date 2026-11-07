@@ -24,7 +24,7 @@
     </li>
 
     <li class="nav-label">Segera hadir</li>
-    @foreach ([['Analisis', 'bi-calculator'], ['Visualisasi', 'bi-pie-chart'], ['Laporan', 'bi-file-earmark-text']] as [$label, $icon])
+    @foreach ([['Uji statistik lanjutan', 'bi-calculator']] as [$label, $icon])
         <li><span class="nav-link disabled"><i class="bi {{ $icon }}"></i> {{ $label }}</span></li>
     @endforeach
 </ul>

@@ -14,6 +14,7 @@ class Activity extends Model
         'uploaded' => ['Mengunggah dataset', 'bi-cloud-arrow-up', 'primary'],
         'configured' => ['Mengatur variabel', 'bi-sliders', 'info'],
         'cleaned' => ['Membersihkan data', 'bi-magic', 'success'],
+        'exported' => ['Mengunduh hasil analisis', 'bi-file-earmark-excel', 'secondary'],
         'deleted' => ['Menghapus dataset', 'bi-trash', 'danger'],
     ];
 

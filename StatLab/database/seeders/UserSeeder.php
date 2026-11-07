@@ -34,7 +34,7 @@ class UserSeeder extends Seeder
             $user->role = Role::Researcher;
 
             if (! $user->exists) {
-                $user->password = '12345678';
+                $user->password = 'ganti-password-ini';
             }
 
             $user->save();

@@ -10,6 +10,7 @@ use App\Models\Dataset;
 use App\Models\DatasetColumn;
 use App\Services\Dataset\ColumnProfiler;
 use App\Services\Dataset\DatasetCleaner;
+use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReader;
 use App\Services\Dataset\DatasetReadException;
 use Illuminate\Http\RedirectResponse;
@@ -313,19 +314,6 @@ class DatasetController extends Controller implements HasMiddleware
      */
     private function readDataset(Dataset $dataset, DatasetReader $reader, ?int $limit): array
     {
-        $disk = Storage::disk('local');
-
-        if ($dataset->cleaned_path && $disk->exists($dataset->cleaned_path)) {
-            return $reader->read($disk->path($dataset->cleaned_path), 'csv', limit: $limit, encoding: 'UTF-8', delimiter: ',');
-        }
-
-        return $reader->read(
-            $disk->path($dataset->stored_path),
-            $dataset->file_format,
-            sheet: $dataset->sheet_name,
-            limit: $limit,
-            encoding: $dataset->encoding,
-            delimiter: $dataset->delimiter,
-        );
+        return (new DatasetLoader($reader))->load($dataset, $limit);
     }
 }

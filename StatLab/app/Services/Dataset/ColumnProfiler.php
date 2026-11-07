@@ -19,6 +19,12 @@ final class ColumnProfiler
         return in_array(mb_strtolower(trim((string) $value)), self::MISSING_TOKENS, true);
     }
 
+    /** Nama kolom yang lazim dipakai sebagai pengenal (id, no, nim, kode, ...). */
+    public static function looksLikeIdentifierName(string $name): bool
+    {
+        return preg_match('/(^id$|_id$|^id_|^no$|^nomor|^nim$|^kode)/i', $name) === 1;
+    }
+
     /** Mengubah teks angka ("12,5", "1.234,56", "7") menjadi float, atau null jika bukan angka. */
     public static function toNumber(mixed $value): ?float
     {
@@ -64,7 +70,7 @@ final class ColumnProfiler
             $isIdentifier = $totalRows > 1
                 && $values !== []
                 && $unique === count($values)
-                && preg_match('/(^id$|_id$|^id_|^no$|^nomor|^nim$|^kode)/i', $name) === 1;
+                && self::looksLikeIdentifierName($name);
 
             $assigned = match ($detected) {
                 'integer', 'decimal' => 'numeric',

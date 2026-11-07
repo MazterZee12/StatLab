@@ -77,7 +77,8 @@
                                 <td class="text-nowrap">{{ $dataset->formatted_size }}</td>
                                 <td><span class="badge text-bg-{{ $dataset->status_color }}">{{ $dataset->status_label }}</span></td>
                                 <td class="text-secondary small text-nowrap">{{ $dataset->created_at->format('d M Y') }}</td>
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
+                                    <a href="{{ route('datasets.analysis', $dataset) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-bar-chart-line me-1"></i> Analisis</a>
                                     <a href="{{ route('datasets.show', $dataset) }}" class="btn btn-sm btn-light border">Buka</a>
                                 </td>
                             </tr>
