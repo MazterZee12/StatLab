@@ -36,14 +36,6 @@
                 <a href="{{ route('datasets.analysis', $dataset) }}" class="btn btn-primary btn-sm">
                     <i class="bi bi-bar-chart-line me-1"></i> Dashboard analisis
                 </a>
-                @can('update', $dataset)
-                    <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
-                        <i class="bi bi-pencil-square me-1"></i> Edit data
-                    </a>
-                    <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-light border btn-sm">
-                        <i class="bi bi-sliders me-1"></i> Atur variabel
-                    </a>
-                @endcan
                 @can('download', $dataset)
                 <div class="dropdown">
                     <button class="btn btn-light border btn-sm dropdown-toggle" data-bs-toggle="dropdown">
@@ -109,21 +101,10 @@
             {{-- Pratinjau --}}
             <div class="tab-pane fade show active" id="pratinjau">
                 @can('update', $dataset)
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom bg-light">
-                        <span class="small text-secondary">
-                            Ganti, hapus, atau tambah data, termasuk mengisi sel yang kosong
-                            @if ($missingCells > 0) (<strong class="text-warning-emphasis">{{ number_format($missingCells) }} sel kosong</strong>) @endif.
-                        </span>
-                        <div class="d-flex gap-2">
-                            @if ($missingCells > 0)
-                                <a href="{{ route('datasets.data', [$dataset, 'missing' => 1]) }}" class="btn btn-light border btn-sm">
-                                    <i class="bi bi-exclamation-circle me-1"></i> Lihat sel kosong
-                                </a>
-                            @endif
-                            <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
-                                <i class="bi bi-pencil-square me-1"></i> Edit data
-                            </a>
-                        </div>
+                    <div class="d-flex justify-content-end px-3 py-2 border-bottom bg-light">
+                        <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
+                            <i class="bi bi-pencil-square me-1"></i> Edit data
+                        </a>
                     </div>
                 @endcan
                 @if ($previewError)
