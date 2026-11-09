@@ -4,7 +4,10 @@
 
 @section('content')
     <section class="hero text-center py-5">
-        <div class="container py-4">
+        {{-- Background partikel bergerak --}}
+        <div class="hero-particles" data-particles></div>
+
+        <div class="container py-4 hero-content">
             <span class="badge rounded-pill bg-soft-primary px-3 py-2 mb-3">
                 <i class="bi bi-stars me-1"></i> Platform analisis statistik berbasis web
             </span>
@@ -57,4 +60,6 @@
             @endforeach
         </div>
     </section>
+
+    <script src="{{ asset('js/public.js') }}?v={{ filemtime(public_path('js/public.js')) }}" defer></script>
 @endsection

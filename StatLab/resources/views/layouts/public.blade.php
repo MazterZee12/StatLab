@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'StatLab')</title>
     @include('partials.theme')
+    <link rel="stylesheet" href="{{ asset('css/public.css') }}?v={{ filemtime(public_path('css/public.css')) }}">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
