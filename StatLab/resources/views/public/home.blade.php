@@ -26,9 +26,6 @@
                     <a href="{{ route('login') }}" class="btn btn-primary btn-lg px-4">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
                     </a>
-                    <a href="{{ route('register') }}" class="btn btn-outline-primary btn-lg px-4">
-                        Daftar sebagai Researcher
-                    </a>
                 </div>
                 <p class="small text-secondary mt-3 mb-0">
                     Untuk melihat atau mengunggah dataset, Anda perlu masuk terlebih dahulu.
