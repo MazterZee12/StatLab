@@ -39,7 +39,7 @@ class AnalysisController extends Controller implements HasMiddleware
 
     public static function middleware(): array
     {
-        // Researcher pemilik & admin (mode pengawasan) boleh melihat; tidak ada aksi yang mengubah data.
+        // Hanya pemilik dataset yang boleh melihat analisis; tidak ada aksi yang mengubah data.
         return [new Middleware('can:view,dataset')];
     }
 
@@ -68,7 +68,7 @@ class AnalysisController extends Controller implements HasMiddleware
 
         $spreadsheet = $this->buildWorkbook($dataset, $analysis);
 
-        // Riwayat hanya dicatat untuk pemilik (admin yang mengawasi tidak mengotori riwayat researcher).
+        // Riwayat ekspor dicatat untuk pemilik dataset.
         if ($request->user()->id === $dataset->user_id) {
             Activity::record($dataset->user_id, 'exported', $dataset, 'Excel · '.number_format($analysis['filteredCount']).' baris');
         }

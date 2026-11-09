@@ -3,20 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AnalysisRun;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request): View
     {
         $user = $request->user();
-
-        // Admin punya dashboard dan tampilan sendiri.
-        if ($user->isAdmin()) {
-            return redirect()->route('admin.dashboard');
-        }
 
         $totals = $user->datasets()
             ->selectRaw('COUNT(*) as dataset_count, COALESCE(SUM(total_rows), 0) as total_rows, COALESCE(SUM(total_columns), 0) as total_columns')

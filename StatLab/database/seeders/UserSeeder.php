@@ -10,18 +10,6 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Admin hanya bisa berasal dari seeder (tidak ada form untuk membuat admin).
-        $admin = User::firstOrNew(['email' => config('statlab.admin.email')]);
-        $admin->name = config('statlab.admin.name');
-        $admin->role = Role::Admin;
-
-        // Password hanya diisi saat akun baru dibuat, agar seed ulang tidak menimpa password yang sudah diganti.
-        if (! $admin->exists) {
-            $admin->password = config('statlab.admin.password');
-        }
-
-        $admin->save();
-
         // Akun researcher contoh.
         $accounts = [
             ['name' => 'Peneliti 1', 'email' => 'peneliti1@statlab.test'],

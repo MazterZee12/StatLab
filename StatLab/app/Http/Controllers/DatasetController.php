@@ -45,14 +45,7 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function index(Request $request): View|RedirectResponse
     {
-        $user = $request->user();
-
-        // Admin punya halaman sendiri untuk melihat semua dataset.
-        if ($user->isAdmin()) {
-            return redirect()->route('admin.datasets.index');
-        }
-
-        $datasets = $user->datasets()
+        $datasets = $request->user()->datasets()
             ->when($request->string('q')->toString(), function ($query, string $keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('name', 'like', "%{$keyword}%")
@@ -433,14 +426,12 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, Dataset $dataset): RedirectResponse
     {
-        $byAdmin = $request->user()->id !== $dataset->user_id;
-
         // Dicatat atas nama pemilik, supaya muncul di riwayatnya (dataset_id jadi null setelah dihapus).
         Activity::record(
             $dataset->user_id,
             'deleted',
             $dataset,
-            $byAdmin ? 'Dihapus oleh admin ('.$request->user()->name.')' : $dataset->original_filename,
+            $dataset->original_filename,
         );
 
         Storage::disk('local')->delete(array_filter([$dataset->stored_path, $dataset->cleaned_path, $dataset->edited_path]));
@@ -448,7 +439,7 @@ class DatasetController extends Controller implements HasMiddleware
         $dataset->delete();
 
         return redirect()
-            ->route($byAdmin ? 'admin.datasets.index' : 'datasets.index')
+            ->route('datasets.index')
             ->with('success', 'Dataset dihapus.');
     }
 

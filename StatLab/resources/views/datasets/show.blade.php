@@ -1,4 +1,4 @@
-@extends(auth()->user()->isAdmin() ? 'layouts.admin' : 'layouts.app')
+@extends('layouts.app')
 
 @section('title', $dataset->name)
 
@@ -7,14 +7,13 @@
     $options = $log['options'] ?? [];
     $cells = max(1, $dataset->total_rows * $dataset->total_columns);
     $missingPercent = round($missingCells / $cells * 100, 1);
-    $isAdminView = auth()->user()->isAdmin();
     $columnList = $columns->values();
 @endphp
 
 @section('content')
     {{-- Header --}}
     <div class="mb-4">
-        <a href="{{ $isAdminView ? route('admin.datasets.index') : route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
+        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
 
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
             <div>

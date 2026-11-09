@@ -1,9 +1,8 @@
-@extends(auth()->user()->isAdmin() ? 'layouts.admin' : 'layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Analisis · '.$dataset->name)
 
 @php
-    $isAdminView = auth()->user()->isAdmin();
     $fmt = fn ($v, $d = 2) => \App\Services\Dataset\StatisticsCalculator::format($v, $d);
     $columnList = isset($columns) ? $columns->values() : collect();
 @endphp

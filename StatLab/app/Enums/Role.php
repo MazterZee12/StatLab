@@ -10,13 +10,11 @@ namespace App\Enums;
  */
 enum Role: string
 {
-    case Admin = 'admin';
     case Researcher = 'researcher';
 
     public function label(): string
     {
         return match ($this) {
-            self::Admin => 'Admin',
             self::Researcher => 'Researcher',
         };
     }
@@ -24,7 +22,6 @@ enum Role: string
     public function color(): string
     {
         return match ($this) {
-            self::Admin => 'danger',
             self::Researcher => 'primary',
         };
     }
