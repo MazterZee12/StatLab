@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') - StatLab</title>
     @include('partials.theme')
+    {{-- Tema ruang kerja researcher (tidak dimuat oleh layout admin / publik) --}}
+    @include('partials.researcher-theme')
     @stack('styles')
 </head>
-<body>
+<body class="rw">
     {{-- Bar atas (mobile) --}}
-    <nav class="navbar bg-dark d-lg-none px-3">
-        <a class="navbar-brand text-white fw-bold" href="{{ route('dashboard') }}">
+    <nav class="navbar mobile-bar d-lg-none px-3">
+        <a class="navbar-brand text-white fw-semibold" href="{{ route('dashboard') }}" style="font-family: var(--rw-serif)">
             <i class="bi bi-bar-chart-line-fill me-1"></i> StatLab
         </a>
         <button class="btn btn-outline-light btn-sm" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Menu">
@@ -30,9 +32,11 @@
         </aside>
 
         <main class="flex-grow-1 p-3 p-md-4 p-xl-5" style="min-width: 0;">
-            @include('partials.flash')
+            <div class="workspace">
+                @include('partials.flash')
 
-            @yield('content')
+                @yield('content')
+            </div>
         </main>
     </div>
 

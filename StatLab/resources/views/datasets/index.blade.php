@@ -5,10 +5,10 @@
 @php $filtered = request()->hasAny(['q', 'status']); @endphp
 
 @section('content')
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="page-head">
         <div>
             <h1 class="page-title h3">Dataset saya</h1>
-            <p class="page-sub">Kelola data penelitian yang sudah Anda unggah.</p>
+            <p class="page-sub">Pustaka data penelitian Anda. Buka untuk melihat variabel, membersihkan, atau langsung menganalisis.</p>
         </div>
         <a href="{{ route('datasets.create') }}" class="btn btn-primary">
             <i class="bi bi-cloud-arrow-up me-1"></i> Unggah dataset

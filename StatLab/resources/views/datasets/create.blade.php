@@ -3,10 +3,12 @@
 @section('title', 'Unggah Dataset')
 
 @section('content')
-    <div class="mb-4">
-        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Kembali</a>
-        <h1 class="page-title h3 mt-1">Unggah dataset</h1>
-        <p class="page-sub">Baris pertama file harus berisi nama kolom.</p>
+    <div class="page-head">
+        <div>
+            <a href="{{ route('datasets.index') }}" class="back-link"><i class="bi bi-arrow-left"></i> Kembali</a>
+            <h1 class="page-title mt-1">Impor data penelitian</h1>
+            <p class="page-sub">Baris pertama file harus berisi nama kolom. Satu baris mewakili satu observasi.</p>
+        </div>
     </div>
 
     <div class="row">
@@ -47,7 +49,7 @@
         <div class="col-xl-4 mt-3 mt-xl-0">
             <div class="card">
                 <div class="card-body">
-                    <h6 class="fw-semibold"><i class="bi bi-lightbulb text-warning me-1"></i> Setelah diunggah</h6>
+                    <h6 class="section-title mb-3">Setelah diunggah</h6>
                     <ul class="small text-secondary ps-3 mb-0">
                         <li class="mb-1">Encoding dan pemisah kolom CSV dideteksi otomatis.</li>
                         <li class="mb-1">Tipe variabel (numerik, kategorik, tanggal, teks) ditebak otomatis dan bisa Anda ubah.</li>

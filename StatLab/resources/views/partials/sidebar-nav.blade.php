@@ -2,11 +2,11 @@
 
 <a href="{{ route('dashboard') }}" class="brand d-flex align-items-center gap-2 mb-3 px-1">
     <span class="brand-mark"><i class="bi bi-bar-chart-line-fill text-white"></i></span>
-    StatLab
+    <span>StatLab<small>Ruang kerja riset</small></span>
 </a>
 
 <ul class="nav flex-column gap-1">
-    <li class="nav-label">Menu</li>
+    <li class="nav-label">Ruang kerja</li>
     <li>
         <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">
             <i class="bi bi-grid-1x2"></i> Dashboard
@@ -19,13 +19,13 @@
     </li>
     <li>
         <a class="nav-link {{ request()->routeIs('history.*') ? 'active' : '' }}" href="{{ route('history.index') }}">
-            <i class="bi bi-clock-history"></i> Riwayat
+            <i class="bi bi-journal-text"></i> Jejak kerja
         </a>
     </li>
 
     <li class="nav-label">Segera hadir</li>
-    @foreach ([['Uji statistik lanjutan', 'bi-calculator']] as [$label, $icon])
-        <li><span class="nav-link disabled"><i class="bi {{ $icon }}"></i> {{ $label }}</span></li>
+    @foreach ([['Uji statistik lanjutan', 'bi-calculator'], ['Draf naskah', 'bi-file-earmark-richtext']] as [$label, $icon])
+        <li><span class="nav-link disabled"><i class="bi {{ $icon }}"></i> {{ $label }} <span class="soon">segera</span></span></li>
     @endforeach
 </ul>
 

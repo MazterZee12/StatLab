@@ -9,10 +9,10 @@ use PHPUnit\Framework\TestCase;
 
 class ColumnProjectorTest extends TestCase
 {
-    private function column(int $position, ?int $source, ?int $cleaned, string $name, string $format = 'string'): object
+    private function column(int $position, ?int $source, ?int $cleaned, string $name, string $format = 'string', ?int $edited = null): object
     {
         return (object) [
-            'position' => $position, 'source_index' => $source, 'cleaned_index' => $cleaned,
+            'position' => $position, 'source_index' => $source, 'cleaned_index' => $cleaned, 'edited_index' => $edited,
             'column_name' => $name, 'format_type' => $format,
         ];
     }
@@ -79,5 +79,20 @@ class ColumnProjectorTest extends TestCase
         $this->assertSame(['007', '012'], array_column($result['rows'], 2));
         $this->assertSame(['1.5', '2.5'], array_column($result['rows'], 3));
         $this->assertSame(1234.5, ColumnProfiler::toNumber($result['rows'][0][0]));
+    }
+
+    public function test_edited_copy_uses_edited_index(): void
+    {
+        // Salinan hasil edit memuat seluruh variabel sesuai urutan saat disimpan; variabel yang ditambah setelahnya kosong.
+        $edited = [['1', 'a'], ['2', 'b']];
+        $columns = new Collection([
+            $this->column(1, 0, null, 'id', 'numeric', 0),
+            $this->column(2, 1, null, 'nama', 'string', 1),
+            $this->column(3, null, null, 'baru', 'string', null),
+        ]);
+
+        $result = (new ColumnProjector)->project($edited, $columns, ColumnProjector::FROM_EDITED);
+
+        $this->assertSame([['1', 'a', ''], ['2', 'b', '']], $result['rows']);
     }
 }

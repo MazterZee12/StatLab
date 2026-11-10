@@ -15,8 +15,8 @@
 @endphp
 
 @section('content')
-    <div class="mb-4">
-        <a href="{{ route('datasets.show', $dataset) }}#variabel" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
+    <div class="mb-4 head-block">
+        <a href="{{ route('datasets.show', $dataset) }}#variabel" class="text-decoration-none small back-link"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
         <h1 class="page-title h3 mt-1">Atur variabel</h1>
         <p class="page-sub">
             {{ $dataset->name }} &middot; <span id="variable-count">{{ count($rows) }}</span> variabel.

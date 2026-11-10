@@ -11,28 +11,24 @@
 @endphp
 
 @section('content')
-    <div class="mb-4">
-        <h1 class="page-title h3">Riwayat</h1>
-        <p class="page-sub">Jejak semua dataset yang pernah Anda buat, termasuk yang sudah dihapus.</p>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Jejak kerja</h1>
+            <p class="page-sub">Catatan semua pengolahan data Anda, termasuk dataset yang sudah dihapus. Berguna untuk bagian metode penelitian.</p>
+        </div>
     </div>
 
-    <div class="row g-3 mb-4">
+    <div class="ledger mb-4">
         @foreach ([
-            ['Pernah diunggah', $summary['created'], 'bi-cloud-arrow-up', 'primary'],
-            ['Masih tersedia', $summary['active'], 'bi-database-check', 'success'],
-            ['Pernah dibersihkan', $summary['cleaned'], 'bi-magic', 'info'],
-            ['Sudah dihapus', $summary['deleted'], 'bi-trash', 'warning'],
-        ] as [$label, $value, $icon, $color])
-            <div class="col-6 col-xl-3">
-                <div class="card stat-card h-100">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <span class="icon bg-soft-{{ $color }}"><i class="bi {{ $icon }}"></i></span>
-                        <div>
-                            <div class="text-secondary small">{{ $label }}</div>
-                            <div class="value">{{ number_format($value) }}</div>
-                        </div>
-                    </div>
-                </div>
+            ['Pernah diunggah', $summary['created'], 'dataset'],
+            ['Masih tersedia', $summary['active'], 'dataset aktif'],
+            ['Pernah dibersihkan', $summary['cleaned'], 'kali pembersihan'],
+            ['Sudah dihapus', $summary['deleted'], 'dataset'],
+        ] as [$label, $value, $hint])
+            <div>
+                <div class="k">{{ $label }}</div>
+                <div class="v">{{ number_format($value) }}</div>
+                <div class="h">{{ $hint }}</div>
             </div>
         @endforeach
     </div>
@@ -72,30 +68,34 @@
         </div>
     @else
         @foreach ($grouped as $date => $items)
-            <div class="text-secondary small fw-semibold text-uppercase mb-2 mt-3" style="letter-spacing:.06em">{{ $dayLabel($date) }}</div>
+            <h2 class="day-label">{{ $dayLabel($date) }}</h2>
             <div class="card mb-2">
-                @foreach ($items as $activity)
-                    <div class="d-flex align-items-start gap-3 px-3 py-3 {{ ! $loop->last ? 'border-bottom' : '' }}">
-                        <span class="bg-soft-{{ $activity->color }} rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px">
-                            <i class="bi {{ $activity->icon }}"></i>
-                        </span>
-                        <div class="flex-grow-1 overflow-hidden">
-                            <div class="fw-medium">{{ $activity->label }}</div>
-                            <div>
-                                @if ($activity->dataset)
-                                    <a href="{{ route('datasets.show', $activity->dataset_id) }}#riwayat" class="text-decoration-none">{{ $activity->dataset_name }}</a>
-                                @else
-                                    <span>{{ $activity->dataset_name }}</span>
-                                    <span class="badge text-bg-light border ms-1">dihapus</span>
-                                @endif
-                            </div>
-                            @if ($activity->description)
-                                <div class="small text-secondary text-truncate">{{ $activity->description }}</div>
-                            @endif
-                        </div>
-                        <span class="small text-secondary text-nowrap" title="{{ $activity->created_at->format('d M Y H:i:s') }}">{{ $activity->created_at->format('H:i') }}</span>
-                    </div>
-                @endforeach
+                <div class="card-body py-2">
+                    <ul class="timeline">
+                        @foreach ($items as $activity)
+                            <li>
+                                <span class="pin bg-soft-{{ $activity->color }}"><i class="bi {{ $activity->icon }}"></i></span>
+                                <div class="flex-grow-1 overflow-hidden">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <div class="fw-semibold">{{ $activity->label }}</div>
+                                        <span class="small text-secondary text-nowrap" title="{{ $activity->created_at->format('d M Y H:i:s') }}">{{ $activity->created_at->format('H:i') }}</span>
+                                    </div>
+                                    <div>
+                                        @if ($activity->dataset)
+                                            <a href="{{ route('datasets.show', $activity->dataset_id) }}#riwayat" class="text-decoration-none">{{ $activity->dataset_name }}</a>
+                                        @else
+                                            <span>{{ $activity->dataset_name }}</span>
+                                            <span class="badge text-bg-light border ms-1">dihapus</span>
+                                        @endif
+                                    </div>
+                                    @if ($activity->description)
+                                        <div class="small text-secondary text-truncate">{{ $activity->description }}</div>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
             </div>
         @endforeach
 

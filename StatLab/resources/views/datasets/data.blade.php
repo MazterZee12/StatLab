@@ -20,7 +20,7 @@
 
 @section('content')
     <div class="mb-3">
-        <a href="{{ route('datasets.show', $dataset) }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
+        <a href="{{ route('datasets.show', $dataset) }}" class="text-decoration-none small back-link"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
 
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
             <div>
@@ -192,7 +192,7 @@
     .editor-table td.cell { min-width: 120px; padding: 0; }
     .cell-input { width: 100%; min-width: 110px; border: 1px solid transparent; background: transparent; padding: .35rem .5rem; font-size: .875rem; border-radius: .35rem; }
     .cell-input:hover { border-color: #cbd5e1; background: #fff; }
-    .cell-input:focus { outline: 0; border-color: #6366f1; background: #fff; box-shadow: 0 0 0 .15rem rgba(99, 102, 241, .2); }
+    .cell-input:focus { outline: 0; border-color: #2748e0; background: #fff; box-shadow: 0 0 0 .15rem rgba(39, 72, 224, .2); }
     .cell-input::placeholder { color: #94a3b8; font-style: italic; }
     td.cell-missing { background: #fef9c3; }
     td.cell-changed { background: #dbeafe; }
