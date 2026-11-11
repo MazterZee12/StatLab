@@ -11,9 +11,44 @@ class ResearcherAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_registration_page_is_not_available(): void
+    public function test_registration_page_is_available_to_guests(): void
     {
-        $this->get('/register')->assertNotFound();
+        $this->get('/register')->assertOk()->assertSee('Buat akun baru');
+    }
+
+    public function test_guest_can_register_as_researcher_and_is_logged_in(): void
+    {
+        $this->post('/register', [
+            'name' => 'Peneliti Baru',
+            'email' => 'baru@example.com',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(route('dashboard'));
+
+        $user = User::where('email', 'baru@example.com')->firstOrFail();
+        $this->assertTrue($user->isResearcher());
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_registration_rejects_duplicate_email_and_mismatched_password(): void
+    {
+        User::factory()->create(['email' => 'ada@example.com']);
+
+        $this->post('/register', [
+            'name' => 'Duplikat',
+            'email' => 'ada@example.com',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'beda12345',
+        ])->assertSessionHasErrors(['email', 'password']);
+
+        $this->assertGuest();
+    }
+
+    public function test_logged_in_user_cannot_open_registration_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/register')
+            ->assertRedirect();
     }
 
     public function test_researcher_cannot_view_or_delete_another_researchers_dataset(): void

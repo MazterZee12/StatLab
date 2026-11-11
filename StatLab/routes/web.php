@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 | Role
 |--------------------------------------------------------------------------
 | Guest      : belum login. Hanya melihat beranda (landing page). Semua yang lain wajib login.
-| Researcher : akun dibuat oleh tim. Kelola dataset miliknya + riwayat aktivitasnya.
+| Researcher : mendaftar sendiri lewat /register (atau dibuat tim). Kelola dataset miliknya + riwayat aktivitasnya.
 */
 
 Route::view('/', 'public.home')->name('home');
@@ -21,6 +21,9 @@ Route::view('/', 'public.home')->name('home');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 });
 
 // Wajib login (guest diarahkan ke halaman login, lalu kembali ke halaman tujuan)

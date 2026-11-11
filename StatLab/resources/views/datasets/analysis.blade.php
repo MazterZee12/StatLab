@@ -290,6 +290,15 @@
             @endif
         </div>
 
+        {{-- ================================================== Compare Means --}}
+        @include('datasets.partials.compare-means', ['cm' => $compareMeans])
+
+        {{-- ================================================== Correlate --}}
+        @include('datasets.partials.correlate', ['co' => $correlate])
+
+        {{-- ================================================== Loglinear --}}
+        @include('datasets.partials.loglinear', ['lo' => $loglinear])
+
         {{-- ================================================== Data terfilter --}}
         <div class="card mb-4">
             <div class="card-header py-3 fw-semibold">Data{{ $filtered ? ' hasil filter' : '' }}</div>
@@ -432,6 +441,76 @@
 
         addBtn.addEventListener('click', () => addRow());
         initial.forEach((preset) => addRow(preset));
+    })();
+
+    // ------------------------------------------------------------ Compare Means
+    (() => {
+        const groups = @json(collect($compareMeans['groupable'])->map(fn ($g) => $g['values'])->all());
+
+        // Teks dari data pengguna dimasukkan lewat konstruktor Option (bukan innerHTML).
+        const fill = (select, values, index) => {
+            if (!select) return;
+            select.replaceChildren();
+            values.forEach((v) => select.append(new Option(`${v.value} (n=${v.count})`, v.value)));
+            select.value = values[index] ? values[index].value : '';
+        };
+
+        const groupSelect = document.getElementById('cm_ind_group');
+        if (groupSelect) {
+            groupSelect.addEventListener('change', () => {
+                const values = groups[groupSelect.value] || [];
+                fill(document.getElementById('cm_ind_g1'), values, 0);
+                fill(document.getElementById('cm_ind_g2'), values, 1);
+            });
+        }
+
+        // Enter pada kolom nilai uji = klik tombol Jalankan uji tersebut (bukan tombol filter).
+        const mu = document.getElementById('cm_one_mu');
+        if (mu) {
+            mu.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                document.querySelector('[data-run-btn="one"]')?.click();
+            });
+        }
+    })();
+
+    // ------------------------------------------------------------ Correlate
+    (() => {
+        // Variabel kontrol (Partial) tidak boleh sama dengan variabel 1 atau 2: kotaknya dinonaktifkan.
+        const x = document.getElementById('co_pa_x');
+        const y = document.getElementById('co_pa_y');
+        const boxes = [...document.querySelectorAll('input[data-ctrl]')];
+        if (!x || !y || boxes.length === 0) return;
+
+        const sync = () => {
+            boxes.forEach((box) => {
+                const blocked = box.dataset.ctrl === x.value || box.dataset.ctrl === y.value;
+                box.disabled = blocked;
+                if (blocked) box.checked = false;
+            });
+        };
+        x.addEventListener('change', sync);
+        y.addEventListener('change', sync);
+        sync();
+    })();
+
+    // ------------------------------------------------------------ Loglinear
+    (() => {
+        // Logit: variabel dependen tidak boleh ikut sebagai faktor independen: kotaknya dinonaktifkan.
+        const dep = document.getElementById('lo_lg_dep');
+        const boxes = [...document.querySelectorAll('input[data-lgind]')];
+        if (!dep || boxes.length === 0) return;
+
+        const sync = () => {
+            boxes.forEach((box) => {
+                const blocked = box.dataset.lgind === dep.value;
+                box.disabled = blocked;
+                if (blocked) box.checked = false;
+            });
+        };
+        dep.addEventListener('change', sync);
+        sync();
     })();
 
     // ------------------------------------------------------------ Grafik

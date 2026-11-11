@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\Dataset;
 use App\Services\Dataset\ColumnProfiler;
+use App\Services\Dataset\CompareMeansAnalyzer;
+use App\Services\Dataset\CorrelateAnalyzer;
 use App\Services\Dataset\DatasetAnalyzer;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReadException;
+use App\Services\Dataset\LoglinearAnalyzer;
 use App\Services\Dataset\StatisticsCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +38,9 @@ class AnalysisController extends Controller implements HasMiddleware
         private readonly DatasetLoader $loader,
         private readonly DatasetAnalyzer $analyzer,
         private readonly StatisticsCalculator $calc,
+        private readonly CompareMeansAnalyzer $compareMeans,
+        private readonly CorrelateAnalyzer $correlate,
+        private readonly LoglinearAnalyzer $loglinear,
     ) {}
 
     public static function middleware(): array
@@ -87,12 +93,23 @@ class AnalysisController extends Controller implements HasMiddleware
     {
         $data = $this->loader->load($dataset);
 
-        return $this->analyzer->analyze(
+        $analysis = $this->analyzer->analyze(
             $dataset->columns()->get(),
             $data['headers'],
             $data['rows'],
             $request->query(),
         );
+
+        // Compare Means memakai baris yang sama dengan sisa dashboard (sudah terfilter).
+        $analysis['compareMeans'] = $this->compareMeans->build($analysis['columns'], $analysis['allRows'], $request->query());
+
+        // Correlate (bivariate, partial, distances) juga memakai baris terfilter yang sama.
+        $analysis['correlate'] = $this->correlate->build($analysis['columns'], $analysis['allRows'], $request->query());
+
+        // Loglinear (general, logit, model selection) memakai baris terfilter yang sama.
+        $analysis['loglinear'] = $this->loglinear->build($analysis['columns'], $analysis['allRows'], $request->query());
+
+        return $analysis;
     }
 
     // -------------------------------------------------------------------- Excel
@@ -157,7 +174,12 @@ class AnalysisController extends Controller implements HasMiddleware
         }
         $sheet->getColumnDimension('A')->setWidth(32);
 
-        // 4. Data hasil filter
+        // 4. Compare Means, 5. Correlate, dan 6. Loglinear (hanya bila pengguna sudah menjalankan satu uji)
+        $this->writeResultSheet($book, 'Compare Means', $a['compareMeans']['result'] ?? null);
+        $this->writeResultSheet($book, 'Correlate', $a['correlate']['result'] ?? null);
+        $this->writeResultSheet($book, 'Loglinear', $a['loglinear']['result'] ?? null);
+
+        // 7. Data hasil filter
         $sheet = $book->createSheet()->setTitle('Data');
         $this->writeRow($sheet, 1, $a['headers']);
         $this->styleHeader($sheet, count($a['headers']));
@@ -177,6 +199,43 @@ class AnalysisController extends Controller implements HasMiddleware
         $book->setActiveSheetIndex(0);
 
         return $book;
+    }
+
+    /**
+     * Menulis satu hasil uji (judul, kesimpulan, catatan, lalu semua tabel) ke sheet baru.
+     * Tidak melakukan apa pun bila pengguna belum menjalankan uji.
+     *
+     * @param  array<string, mixed>|null  $result
+     */
+    private function writeResultSheet(Spreadsheet $book, string $sheetTitle, ?array $result): void
+    {
+        if ($result === null) {
+            return;
+        }
+
+        $sheet = $book->createSheet()->setTitle($sheetTitle);
+        $row = 1;
+        $this->writeRow($sheet, $row, [$result['title']]);
+        $sheet->getStyle("A{$row}")->getFont()->setBold(true)->setSize(13);
+        $this->writeRow($sheet, ++$row, ['Kesimpulan', $result['conclusion']]);
+        foreach ($result['notes'] as $note) {
+            $this->writeRow($sheet, ++$row, ['Catatan', $note]);
+        }
+        $row += 2;
+        foreach ($result['tables'] as $table) {
+            $this->writeRow($sheet, $row, [$table['title']]);
+            $sheet->getStyle("A{$row}")->getFont()->setBold(true);
+            $this->writeRow($sheet, ++$row, $table['headers']);
+            $this->styleHeader($sheet, count($table['headers']), $row);
+            foreach ($table['rows'] as $cells) {
+                $this->writeRow($sheet, ++$row, $cells);
+            }
+            $row += 2;
+        }
+        $sheet->getColumnDimension('A')->setWidth(34);
+        foreach (range('B', 'J') as $letter) {
+            $sheet->getColumnDimension($letter)->setWidth(18);
+        }
     }
 
     /**
