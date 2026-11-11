@@ -4,7 +4,10 @@
 
 @section('content')
     <section class="hero text-center py-5">
-        <div class="container py-4">
+        {{-- Background partikel bergerak --}}
+        <div class="hero-particles" data-particles></div>
+
+        <div class="container py-4 hero-content">
             <span class="badge rounded-pill bg-soft-primary px-3 py-2 mb-3">
                 <i class="bi bi-stars me-1"></i> Platform analisis statistik berbasis web
             </span>
@@ -22,9 +25,6 @@
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     <a href="{{ route('login') }}" class="btn btn-primary btn-lg px-4">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
-                    </a>
-                    <a href="{{ route('register') }}" class="btn btn-outline-primary btn-lg px-4">
-                        Daftar sebagai Researcher
                     </a>
                 </div>
                 <p class="small text-secondary mt-3 mb-0">
@@ -57,4 +57,6 @@
             @endforeach
         </div>
     </section>
+
+    <script src="{{ asset('js/public.js') }}?v={{ filemtime(public_path('js/public.js')) }}" defer></script>
 @endsection

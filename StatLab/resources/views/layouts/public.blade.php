@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'StatLab')</title>
     @include('partials.theme')
+    <link rel="stylesheet" href="{{ asset('css/public.css') }}?v={{ filemtime(public_path('css/public.css')) }}">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
@@ -20,7 +21,6 @@
                 @auth
                     <a class="btn btn-primary btn-sm px-3" href="{{ route('dashboard') }}">Dashboard</a>
                 @else
-                    <a class="btn btn-outline-primary btn-sm px-3 me-1" href="{{ route('register') }}">Daftar</a>
                     <a class="btn btn-primary btn-sm px-3" href="{{ route('login') }}">Masuk</a>
                 @endauth
             </div>

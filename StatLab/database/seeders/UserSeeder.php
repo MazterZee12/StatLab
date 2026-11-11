@@ -5,39 +5,29 @@ namespace Database\Seeders;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Admin hanya bisa berasal dari seeder (tidak ada form untuk membuat admin).
-        $admin = User::firstOrNew(['email' => config('statlab.admin.email')]);
-        $admin->name = config('statlab.admin.name');
-        $admin->role = Role::Admin;
+        $name = env('SEED_USER_NAME');
+        $email = env('SEED_USER_EMAIL');
+        $password = env('SEED_USER_PASSWORD');
 
-        // Password hanya diisi saat akun baru dibuat, agar seed ulang tidak menimpa password yang sudah diganti.
-        if (! $admin->exists) {
-            $admin->password = config('statlab.admin.password');
+        if (blank($name) || blank($email) || blank($password)) {
+            return;
         }
 
-        $admin->save();
-
-        // Akun researcher contoh.
-        $accounts = [
-            ['name' => 'Peneliti 1', 'email' => 'peneliti1@statlab.test'],
-            ['name' => 'Peneliti 2', 'email' => 'peneliti2@statlab.test'],
-        ];
-
-        foreach ($accounts as $account) {
-            $user = User::firstOrNew(['email' => $account['email']]);
-            $user->name = $account['name'];
-            $user->role = Role::Researcher;
-
-            if (! $user->exists) {
-                $user->password = 'ganti-password-ini';
-            }
-
-            $user->save();
+        if (User::where('email', $email)->exists()) {
+            return;
         }
+
+        $user = new User;
+        $user->name = $name;
+        $user->email = $email;
+        $user->password = Hash::make($password);
+        $user->role = Role::Researcher;
+        $user->save();
     }
 }

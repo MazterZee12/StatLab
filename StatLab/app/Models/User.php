@@ -16,6 +16,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    protected $attributes = [
+        'role' => 'researcher',
+    ];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -31,12 +35,6 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
         ];
-    }
-
-    // 'role' sengaja TIDAK ada di #[Fillable] agar tidak bisa diisi lewat form (mass assignment).
-    public function isAdmin(): bool
-    {
-        return $this->role === Role::Admin;
     }
 
     public function isResearcher(): bool

@@ -1,17 +1,16 @@
-@extends(auth()->user()->isAdmin() ? 'layouts.admin' : 'layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Analisis · '.$dataset->name)
 
 @php
-    $isAdminView = auth()->user()->isAdmin();
     $fmt = fn ($v, $d = 2) => \App\Services\Dataset\StatisticsCalculator::format($v, $d);
     $columnList = isset($columns) ? $columns->values() : collect();
 @endphp
 
 @section('content')
     {{-- Header --}}
-    <div class="mb-4 head-block">
-        <a href="{{ route('datasets.show', $dataset) }}" class="text-decoration-none small no-print back-link">
+    <div class="mb-4">
+        <a href="{{ route('datasets.show', $dataset) }}" class="text-decoration-none small no-print">
             <i class="bi bi-arrow-left"></i> Kembali ke dataset
         </a>
 
@@ -124,7 +123,7 @@
         {{-- ================================================== Statistik fokus --}}
         @if ($hasNumeric)
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <h2 class="h6 fw-semibold mb-0 section-title">Statistik variabel</h2>
+                <h2 class="h6 fw-semibold mb-0">Statistik variabel</h2>
                 <select name="hist" form="analysis-form" class="form-select form-select-sm no-print" style="max-width:260px" onchange="this.form.submit()" aria-label="Variabel numerik">
                     @foreach ($numericColumns as $c)
                         <option value="{{ $c->id }}" @selected($selected['hist'] === $c->id)>{{ $c->column_name }}</option>
@@ -156,42 +155,12 @@
             </div>
         @endif
 
-        {{-- ============================================ Draf kalimat hasil --}}
-        @if ($hasNumeric && ! $isAdminView && $focus['n'] > 0)
-            @php
-                $idn = fn ($v, $d = 2) => str_replace('.', ',', $fmt($v, $d));
-                $scatter = $charts['scatter'] ?? null;
-            @endphp
-            <div class="draft-sheet mb-4" id="draft-sheet">
-                <div class="label"><span class="chip">Draf</span> Kalimat hasil untuk naskah</div>
-                <div id="draft-text">
-                    <p>
-                        Variabel <i>{{ $focusColumn->column_name }}</i> memiliki rata-rata <i>M</i> = {{ $idn($focus['mean']) }}
-                        dengan simpangan baku <i>SD</i> = {{ $idn($focus['std_dev']) }} (<i>N</i> = {{ number_format($focus['n'], 0, ',', '.') }}).
-                        Nilai terendah adalah {{ $idn($focus['min']) }} dan tertinggi {{ $idn($focus['max']) }}
-                        (rentang {{ $idn($focus['range']) }}), dengan median {{ $idn($focus['median']) }}.
-                        @if ($filtered) Analisis memakai data setelah penyaringan ({{ number_format($filteredCount, 0, ',', '.') }} dari {{ number_format($totalCount, 0, ',', '.') }} baris). @endif
-                    </p>
-                    @if ($scatter && $scatter['r'] !== null)
-                        <p>
-                            Korelasi Pearson antara <i>{{ $scatter['x'] }}</i> dan <i>{{ $scatter['y'] }}</i> sebesar
-                            <i>r</i> = {{ $idn($scatter['r'], 3) }} (<i>n</i> = {{ number_format($scatter['n'], 0, ',', '.') }}).
-                        </p>
-                    @endif
-                </div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-2 no-print">
-                    <button type="button" class="btn btn-light btn-sm copy-btn" data-copy-text="#draft-text"><i class="bi bi-clipboard me-1"></i> Salin kalimat</button>
-                    <span class="small text-secondary">Ini draf otomatis dari angka di layar. Periksa sebelum dipakai; belum memuat uji signifikansi.</span>
-                </div>
-            </div>
-        @endif
-
         {{-- ======================================================= Grafik --}}
         <div class="row g-3 mb-4">
             {{-- Histogram --}}
             <div class="col-lg-6">
                 <div class="card h-100">
-                    <div class="card-header py-3 fw-semibold">@unless ($isAdminView)<span class="fig-no">Gambar 1.</span> @endunless<span class="fig-title">Histogram{{ $charts['histogram'] ? ': '.$charts['histogram']['column'] : '' }}</span></div>
+                    <div class="card-header py-3 fw-semibold">Histogram{{ $charts['histogram'] ? ': '.$charts['histogram']['column'] : '' }}</div>
                     <div class="card-body">
                         @if ($charts['histogram'] && $charts['histogram']['counts'])
                             <div class="chart-box"><canvas id="chart-hist"></canvas></div>
@@ -206,7 +175,7 @@
             <div class="col-lg-6">
                 <div class="card h-100">
                     <div class="card-header py-3 d-flex justify-content-between align-items-center gap-2">
-                        <span class="fw-semibold">@unless ($isAdminView)<span class="fig-no">Gambar 2.</span> @endunless<span class="fig-title">Diagram batang</span></span>
+                        <span class="fw-semibold">Bar chart</span>
                         @if ($hasCategorical)
                             <select name="cat" form="analysis-form" class="form-select form-select-sm no-print" style="max-width:220px" onchange="this.form.submit()" aria-label="Variabel kategorik">
                                 @foreach ($categoricalColumns as $c)
@@ -233,7 +202,7 @@
             {{-- Pie chart --}}
             <div class="col-lg-6">
                 <div class="card h-100">
-                    <div class="card-header py-3 fw-semibold">@unless ($isAdminView)<span class="fig-no">Gambar 3.</span> @endunless<span class="fig-title">Diagram lingkaran{{ $charts['category'] ? ': '.$charts['category']['column'] : '' }}</span></div>
+                    <div class="card-header py-3 fw-semibold">Pie chart{{ $charts['category'] ? ': '.$charts['category']['column'] : '' }}</div>
                     <div class="card-body">
                         @if ($charts['category'] && $charts['category']['items'])
                             <div class="chart-box"><canvas id="chart-pie"></canvas></div>
@@ -248,7 +217,7 @@
             <div class="col-lg-6">
                 <div class="card h-100">
                     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <span class="fw-semibold">@unless ($isAdminView)<span class="fig-no">Gambar 4.</span> @endunless<span class="fig-title">Diagram pencar</span></span>
+                        <span class="fw-semibold">Scatter plot</span>
                         @if ($numericColumns->count() >= 2)
                             <span class="d-flex align-items-center gap-1 no-print">
                                 <select name="x" form="analysis-form" class="form-select form-select-sm" style="max-width:150px" onchange="this.form.submit()" aria-label="Sumbu X">
@@ -283,21 +252,12 @@
 
         {{-- ================================================= Tabel statistik --}}
         <div class="card mb-4">
-            @if ($isAdminView)
-                <div class="card-header py-3 fw-semibold">Statistik semua variabel numerik</div>
-            @else
-                <div class="ms-caption d-flex flex-wrap justify-content-between align-items-start gap-2">
-                    <div><b>Tabel 1</b><i>Statistik deskriptif variabel numerik</i></div>
-                    @if ($stats !== [])
-                        <button type="button" class="btn btn-light btn-sm copy-btn no-print" data-copy-table="#tabel-statistik"><i class="bi bi-clipboard me-1"></i> Salin tabel</button>
-                    @endif
-                </div>
-            @endif
+            <div class="card-header py-3 fw-semibold">Statistik semua variabel numerik</div>
             @if ($stats === [])
                 <div class="empty-state py-4"><i class="bi bi-calculator"></i><p class="mt-2 mb-0">Belum ada variabel numerik.</p></div>
             @else
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0 text-nowrap" id="tabel-statistik">
+                    <table class="table table-sm table-hover mb-0 text-nowrap">
                         <thead>
                             <tr>
                                 <th>Variabel</th>
@@ -324,8 +284,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="{{ $isAdminView ? 'px-3 py-2 small text-secondary border-top' : 'ms-note' }}">
-                    @unless ($isAdminView)<em>Catatan.</em>@endunless
+                <div class="px-3 py-2 small text-secondary border-top">
                     Varians dan simpangan baku memakai rumus sampel (n − 1). Modus "-" berarti tidak ada nilai yang berulang. Sel kosong diabaikan.
                 </div>
             @endif
@@ -475,50 +434,14 @@
         initial.forEach((preset) => addRow(preset));
     })();
 
-    // ------------------------------------------------------------ Salin ke naskah
-    (() => {
-        const done = (btn) => {
-            const old = btn.innerHTML;
-            btn.innerHTML = '<i class="bi bi-check2 me-1"></i> Tersalin';
-            setTimeout(() => { btn.innerHTML = old; }, 1800);
-        };
-        const put = async (btn, text, html) => {
-            try {
-                if (html && window.ClipboardItem) {
-                    await navigator.clipboard.write([new ClipboardItem({
-                        'text/plain': new Blob([text], { type: 'text/plain' }),
-                        'text/html': new Blob([html], { type: 'text/html' }),
-                    })]);
-                } else {
-                    await navigator.clipboard.writeText(text);
-                }
-                done(btn);
-            } catch (e) {
-                btn.textContent = 'Gagal menyalin';
-            }
-        };
-        document.querySelectorAll('[data-copy-table]').forEach((btn) => btn.addEventListener('click', () => {
-            const table = document.querySelector(btn.dataset.copyTable);
-            if (!table) return;
-            const text = [...table.rows].map((r) => [...r.cells].map((c) => c.innerText.trim()).join('\t')).join('\n');
-            put(btn, text, table.outerHTML);
-        }));
-        document.querySelectorAll('[data-copy-text]').forEach((btn) => btn.addEventListener('click', () => {
-            const box = document.querySelector(btn.dataset.copyText);
-            if (box) put(btn, box.innerText.trim(), box.innerHTML);
-        }));
-    })();
-
     // ------------------------------------------------------------ Grafik
     (() => {
         const charts = @json($charts);
         const primary = getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').trim() || '#4f46e5';
-        const palette = ['#2748e0', '#e07b00', '#1f9d6b', '#c2410c', '#7c5cd6', '#0a8fb5', '#b8860b', '#d63d79', '#5f8a1e', '#475569', '#8c6bb1'];
+        const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#64748b'];
         const colorFor = (item, i) => item.label === 'Lainnya' ? '#cbd5e1' : palette[i % palette.length];
 
-        Chart.defaults.font.family = "'IBM Plex Sans', 'Inter', system-ui, sans-serif";
-        Chart.defaults.color = '#3b4760';
-        Chart.defaults.borderColor = '#e3e7f0';
+        Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
         Chart.defaults.animation = false; // supaya hasil cetak/PDF langsung utuh
         const base = { responsive: true, maintainAspectRatio: false };
         const axisTitle = (text) => ({ display: true, text });

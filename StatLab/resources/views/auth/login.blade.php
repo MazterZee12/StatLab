@@ -59,9 +59,6 @@
                     </div>
                 </div>
 
-                <p class="text-center text-secondary small mt-3 mb-0">
-                    Belum punya akun? <a href="{{ route('register') }}" class="fw-medium text-decoration-none">Daftar sebagai Researcher</a>
-                </p>
             </div>
         </div>
     </div>

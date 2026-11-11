@@ -1,4 +1,4 @@
-@extends(auth()->user()->isAdmin() ? 'layouts.admin' : 'layouts.app')
+@extends('layouts.app')
 
 @section('title', $dataset->name)
 
@@ -7,14 +7,13 @@
     $options = $log['options'] ?? [];
     $cells = max(1, $dataset->total_rows * $dataset->total_columns);
     $missingPercent = round($missingCells / $cells * 100, 1);
-    $isAdminView = auth()->user()->isAdmin();
     $columnList = $columns->values();
 @endphp
 
 @section('content')
     {{-- Header --}}
-    <div class="mb-4 head-block">
-        <a href="{{ $isAdminView ? route('admin.datasets.index') : route('datasets.index') }}" class="text-decoration-none small back-link"><i class="bi bi-arrow-left"></i> Semua dataset</a>
+    <div class="mb-4">
+        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
 
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
             <div>
@@ -63,34 +62,6 @@
             </div>
         </div>
     </div>
-
-    {{-- Posisi dataset dalam alur kerja (hanya tampilan researcher) --}}
-    @unless ($isAdminView)
-        @php
-            $stage = $dataset->isCleaned() ? 4 : 3;
-            $flow = [
-                [1, 'Impor data', 'n = '.number_format($dataset->total_rows).', '.$dataset->total_columns.' variabel', true, '#pratinjau'],
-                [2, 'Atur variabel', 'Tipe, skala, peran', true, '#variabel'],
-                [3, 'Bersihkan', $dataset->isCleaned() ? 'Sudah dibersihkan' : 'Belum dibersihkan', $dataset->isCleaned(), '#pembersihan'],
-                [4, 'Analisis & tabel', 'Statistik, grafik, kalimat hasil', false, route('datasets.analysis', $dataset)],
-            ];
-        @endphp
-        <div class="card mb-4">
-            <div class="card-body px-4 py-3">
-                <ol class="pipeline">
-                    @foreach ($flow as [$no, $title, $desc, $done, $url])
-                        <li class="{{ $done ? 'done' : '' }} {{ $stage === $no ? 'now' : '' }}">
-                            <a href="{{ $url }}">
-                                <span class="dot" aria-hidden="true"></span>
-                                <span class="t">{{ $title }}</span>
-                                <span class="d">{{ $desc }}</span>
-                            </a>
-                        </li>
-                    @endforeach
-                </ol>
-            </div>
-        </div>
-    @endunless
 
     {{-- Ringkasan --}}
     <div class="row g-3 mb-4">

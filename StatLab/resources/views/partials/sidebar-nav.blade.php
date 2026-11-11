@@ -35,7 +35,7 @@
         <div class="overflow-hidden">
             <div class="text-white small fw-semibold text-truncate">{{ $authUser->name }}</div>
             <div class="text-secondary small text-truncate">{{ $authUser->email }}</div>
-            <span class="badge text-bg-{{ $authUser->role->color() }} mt-1">{{ $authUser->role->label() }}</span>
+            <span class="badge text-bg-primary mt-1">Peneliti</span>
         </div>
     </div>
     <form method="POST" action="{{ route('logout') }}">
