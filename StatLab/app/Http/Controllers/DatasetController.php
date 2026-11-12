@@ -74,7 +74,12 @@ class DatasetController extends Controller implements HasMiddleware
         $format = $this->resolveFormat($file->getClientOriginalExtension());
         $size = (int) $file->getSize();
 
-        $path = $file->store('datasets/'.$request->user()->id, 'local');
+        // Ekstensi ditetapkan eksplisit; store() menebak ekstensi dari MIME sehingga XLSX bisa tersimpan sebagai .zip.
+        $path = $file->storeAs(
+            'datasets/'.$request->user()->id,
+            bin2hex(random_bytes(20)).'.'.($format === 'csv' ? 'csv' : $format),
+            'local'
+        );
         $absolute = Storage::disk('local')->path($path);
 
         try {

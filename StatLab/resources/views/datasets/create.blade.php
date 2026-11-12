@@ -22,7 +22,7 @@
                         <i class="bi bi-cloud-arrow-up"></i>
                         <div class="fw-semibold mt-2" id="file-label">Klik untuk memilih file, atau seret ke sini</div>
                         <div class="small text-secondary">CSV, TXT, XLSX, XLS &middot; maksimal 20 MB &middot; hingga 100.000 baris</div>
-                        <input type="file" id="file" name="file" class="d-none" accept=".csv,.txt,.xlsx,.xls" required>
+                        <input type="file" id="file" name="file" class="d-none" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
                     </label>
 
                     <div class="row g-3">
@@ -80,7 +80,16 @@
         input.addEventListener('change', showFile);
         ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('is-dragover'); }));
         ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('is-dragover'); }));
-        zone.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; showFile(); });
+        zone.addEventListener('drop', ev => {
+            const file = ev.dataTransfer.files[0];
+            if (!file) return;
+            if (!/\.(csv|txt|xlsx|xls)$/i.test(file.name)) {
+                label.textContent = 'Format tidak didukung. Gunakan CSV, TXT, XLSX, atau XLS.';
+                return;
+            }
+            input.files = ev.dataTransfer.files;
+            showFile();
+        });
 
         document.getElementById('upload-form').addEventListener('submit', () => {
             document.getElementById('submit-btn').disabled = true;
