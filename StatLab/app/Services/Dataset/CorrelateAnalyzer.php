@@ -54,7 +54,7 @@ final class CorrelateAnalyzer
     public function build(Collection $columns, array $rows, array $query): array
     {
         $numeric = $columns
-            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'identifier')
+            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'none')
             ->values();
 
         $conf = (int) ($query['co_conf'] ?? 95);
@@ -129,7 +129,7 @@ final class CorrelateAnalyzer
         };
 
         // Label kasus: nilai awal = kolom yang tampak seperti ID/nomor (bila ada).
-        $defaultLabel = $columns->first(fn ($c) => $c->variable_role === 'identifier' || ColumnProfiler::looksLikeIdentifierName($c->column_name))?->id ?? 0;
+        $defaultLabel = $columns->first(fn ($c) => ColumnProfiler::looksLikeIdentifierName($c->column_name))?->id ?? 0;
         $label = isset($query['co_di_label']) && is_scalar($query['co_di_label']) ? (int) $query['co_di_label'] : $defaultLabel;
         $label = $columns->firstWhere('id', $label) ? $label : 0;
 

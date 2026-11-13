@@ -34,7 +34,7 @@ final class DatasetAnalyzer
         $rows = $this->filter->apply($allRows, $specs);
 
         $numericColumns = $columns
-            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'identifier')
+            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'none')
             ->values();
         $categoricalColumns = $columns->where('assigned_type', 'categorical')->values();
 

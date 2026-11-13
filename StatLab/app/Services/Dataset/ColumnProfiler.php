@@ -87,7 +87,7 @@ final class ColumnProfiler
                 'decimals' => $decimals,
                 'assigned_type' => VariableFormatter::analysisType($format, $scale, $unique, count($values)),
                 'measurement_scale' => $scale,
-                'variable_role' => $isIdentifier ? 'identifier' : 'none',
+                'variable_role' => \App\Models\DatasetColumn::DEFAULT_ROLE,
                 'missing_count' => $missing,
                 'unique_count' => $unique,
             ];

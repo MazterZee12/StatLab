@@ -92,7 +92,7 @@ class UpdateColumnsRequest extends FormRequest
             'columns.*.currency_symbol.max' => 'Simbol mata uang maksimal 10 karakter.',
             'columns.*.measurement_scale.required' => 'Skala pengukuran wajib dipilih.',
             'columns.*.measurement_scale.in' => 'Skala pengukuran harus Nominal, Scale, atau Ordinal.',
-            'columns.*.variable_role.in' => 'Peran variabel tidak dikenal.',
+            'columns.*.variable_role.in' => 'Peran harus Input, Target, Both, None, Partition, atau Split.',
         ];
     }
 

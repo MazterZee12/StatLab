@@ -44,7 +44,7 @@ final class CompareMeansAnalyzer
     public function build(Collection $columns, array $rows, array $query): array
     {
         $numeric = $columns
-            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'identifier')
+            ->filter(fn ($c) => $c->assigned_type === 'numeric' && $c->variable_role !== 'none')
             ->values();
 
         $groupable = $this->groupableColumns($columns, $rows);
@@ -99,7 +99,7 @@ final class CompareMeansAnalyzer
         $result = [];
         foreach ($columns as $column) {
             $eligible = $column->assigned_type === 'categorical'
-                || ($column->assigned_type === 'numeric' && $column->variable_role !== 'identifier');
+                || ($column->assigned_type === 'numeric' && $column->variable_role !== 'none');
             if (! $eligible) {
                 continue;
             }

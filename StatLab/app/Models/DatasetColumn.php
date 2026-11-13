@@ -39,11 +39,26 @@ class DatasetColumn extends Model
         'ordinal' => 'Ordinal',
     ];
 
+    /** Peran variabel ala SPSS. Variabel baru otomatis berperan Input. */
+    public const DEFAULT_ROLE = 'input';
+
     public const ROLES = [
-        'none' => 'Tidak ditentukan',
-        'independent' => 'Variabel bebas (X)',
-        'dependent' => 'Variabel terikat (Y)',
-        'identifier' => 'Pengenal (ID)',
+        'input' => 'Input',
+        'target' => 'Target',
+        'both' => 'Both',
+        'none' => 'None',
+        'partition' => 'Partition',
+        'split' => 'Split',
+    ];
+
+    /** Ikon (Bootstrap Icons) dan warna tiap peran, dipakai pada pilihan Peran. */
+    public const ROLE_ICONS = [
+        'input' => ['bi-arrow-down-right-circle-fill', '#1d4ed8'],
+        'target' => ['bi-bullseye', '#dc2626'],
+        'both' => ['bi-record-circle-fill', '#c2410c'],
+        'none' => ['bi-slash-circle', '#dc2626'],
+        'partition' => ['bi-grid-3x3-gap-fill', '#2563eb'],
+        'split' => ['bi-layout-split', '#2563eb'],
     ];
 
     /** Cara analisis yang diturunkan dari tipe + skala (dipakai analyzer, filter, dan pembersihan). */

@@ -183,7 +183,13 @@
                                     <td class="text-end text-secondary">{{ $limits['uses_width'] ? $column->width : '-' }}</td>
                                     <td class="text-end text-secondary">{{ $limits['uses_decimals'] ? $column->decimals : '-' }}</td>
                                     <td class="text-secondary">{{ \App\Models\DatasetColumn::SCALES[$column->measurement_scale] ?? '-' }}</td>
-                                    <td class="text-secondary">{{ $column->variable_role === 'none' ? '-' : (\App\Models\DatasetColumn::ROLES[$column->variable_role] ?? '-') }}</td>
+                                    <td class="text-secondary text-nowrap">
+                                        @php $roleIcon = \App\Models\DatasetColumn::ROLE_ICONS[$column->variable_role] ?? null; @endphp
+                                        @if ($roleIcon)
+                                            <i class="bi {{ $roleIcon[0] }} me-1" style="color: {{ $roleIcon[1] }}"></i>
+                                        @endif
+                                        {{ \App\Models\DatasetColumn::ROLES[$column->variable_role] ?? '-' }}
+                                    </td>
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             <div class="progress flex-grow-1" style="height:6px">

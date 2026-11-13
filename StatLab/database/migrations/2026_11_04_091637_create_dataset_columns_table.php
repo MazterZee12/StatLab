@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('detected_type', 20)->nullable();
             $table->string('assigned_type', 20)->nullable();
             $table->string('measurement_scale', 20)->nullable();
-            $table->string('variable_role', 20)->default('none');
+            $table->string('variable_role', 20)->default('input');
             $table->unsignedInteger('missing_count')->default(0);
             $table->unsignedInteger('unique_count')->default(0);
             $table->timestamps();

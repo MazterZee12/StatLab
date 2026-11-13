@@ -10,7 +10,7 @@
     $blankRow = [
         'key' => '__KEY__', 'is_new' => true, 'deleted' => false, 'detected_type' => null,
         'column_name' => '', 'format_type' => 'numeric', 'width' => 12, 'decimals' => 2,
-        'currency_symbol' => null, 'measurement_scale' => 'scale', 'variable_role' => 'none',
+        'currency_symbol' => null, 'measurement_scale' => 'scale', 'variable_role' => \App\Models\DatasetColumn::DEFAULT_ROLE,
     ];
 @endphp
 
@@ -103,6 +103,14 @@
     .var-row.is-new td { background: #f6fef9; }
     .var-row input[readonly] { background-color: #f1f5f9; color: #64748b; }
     #variable-rows .form-text { min-height: 1.1rem; }
+    .role-toggle { display: flex; align-items: center; gap: .4rem; text-align: left; background: #fff; border: 1px solid var(--bs-border-color, #dee2e6); }
+    .role-toggle:disabled { opacity: .65; }
+    /* Menu ringkas ala SPSS: lebar secukupnya, bukan selebar layar. */
+    .role-menu { --bs-dropdown-min-width: 0; min-width: 0; width: 8.5rem; padding: .15rem 0; font-size: .8rem; border-radius: 3px; border: 1px solid #7a96b8; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+    .role-menu .dropdown-item { display: flex; align-items: center; gap: .45rem; padding: .2rem .55rem; line-height: 1.3; }
+    .role-menu .dropdown-item:hover, .role-menu .dropdown-item:focus { background: #fff0b8; color: inherit; }
+    .role-menu .dropdown-item.active { background: #ffe38a; color: inherit; }
+    .role-icon { width: 1rem; text-align: center; font-size: .9rem; }
 </style>
 @endpush
 
@@ -186,7 +194,7 @@
         } else {
             const deleted = tr.classList.toggle('is-deleted');
             $(tr, '.js-delete-flag').value = deleted ? 1 : 0;
-            tr.querySelectorAll('input:not(.js-delete-flag), select').forEach((el) => { el.disabled = deleted; });
+            tr.querySelectorAll('input:not(.js-delete-flag), select, .js-role-toggle').forEach((el) => { el.disabled = deleted; });
             if (!deleted) applyType(tr, false);
 
             const button = $(tr, '.js-remove');
@@ -218,6 +226,18 @@
                 width.value = Math.min(limit.max, decimals + 1);
             }
         }
+    });
+
+    // Pilihan Peran (dropdown dengan ikon).
+    body.addEventListener('click', (event) => {
+        const item = event.target.closest('.js-role-item');
+        if (!item) return;
+        const tr = item.closest('tr.var-row');
+        $(tr, '.js-role-value').value = item.dataset.value;
+        const toggle = $(tr, '.js-role-toggle');
+        $(toggle, '.role-icon').outerHTML = $(item, '.role-icon').outerHTML;
+        $(toggle, '.role-label').textContent = item.dataset.label;
+        tr.querySelectorAll('.js-role-item').forEach((el) => el.classList.toggle('active', el === item));
     });
 
     body.addEventListener('click', (event) => {

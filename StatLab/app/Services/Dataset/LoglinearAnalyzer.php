@@ -116,7 +116,7 @@ final class LoglinearAnalyzer
         $levelCounts = [];
         $skipped = [];
 
-        foreach ($columns->filter(fn ($c) => $c->assigned_type === 'categorical' && $c->variable_role !== 'identifier') as $column) {
+        foreach ($columns->filter(fn ($c) => $c->assigned_type === 'categorical' && $c->variable_role !== 'none') as $column) {
             $seen = [];
             foreach ($rows as $row) {
                 $cell = $row[$column->position - 1] ?? null;

@@ -86,13 +86,31 @@
     </td>
 
     {{-- Peran --}}
-    <td style="min-width: 170px">
-        <select name="{{ $field }}[variable_role]" aria-label="Peran" @disabled($deleted)
-                class="form-select form-select-sm @error($err.'.variable_role') is-invalid @enderror">
-            @foreach (\App\Models\DatasetColumn::ROLES as $value => $label)
-                <option value="{{ $value }}" @selected($row['variable_role'] === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
+    <td style="min-width: 130px">
+        @php
+            $roleKey = array_key_exists($row['variable_role'], \App\Models\DatasetColumn::ROLES) ? $row['variable_role'] : \App\Models\DatasetColumn::DEFAULT_ROLE;
+        @endphp
+        <input type="hidden" name="{{ $field }}[variable_role]" value="{{ $roleKey }}" class="js-role-value" @disabled($deleted)>
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm w-100 dropdown-toggle role-toggle js-role-toggle @error($err.'.variable_role') border-danger @enderror"
+                    data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-label="Peran" aria-expanded="false" @disabled($deleted)>
+                <i class="bi {{ \App\Models\DatasetColumn::ROLE_ICONS[$roleKey][0] }} role-icon" style="color: {{ \App\Models\DatasetColumn::ROLE_ICONS[$roleKey][1] }}"></i>
+                <span class="role-label flex-grow-1">{{ \App\Models\DatasetColumn::ROLES[$roleKey] }}</span>
+            </button>
+            <ul class="dropdown-menu role-menu">
+                @foreach (\App\Models\DatasetColumn::ROLES as $value => $label)
+                    <li>
+                        <button type="button" class="dropdown-item js-role-item {{ $roleKey === $value ? 'active' : '' }}" data-value="{{ $value }}" data-label="{{ $label }}">
+                            <i class="bi {{ \App\Models\DatasetColumn::ROLE_ICONS[$value][0] }} role-icon" style="color: {{ \App\Models\DatasetColumn::ROLE_ICONS[$value][1] }}"></i>
+                            {{ $label }}
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+        @error($err.'.variable_role')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
     </td>
 
     {{-- Hapus --}}
