@@ -42,9 +42,9 @@ final class LoglinearAnalyzer
 
     private const MAX_FACTORS = 4;
 
-    private const MAX_LEVELS = 8;
+    private const MAX_LEVELS = 20;
 
-    private const MAX_CELLS = 200;
+    private const MAX_CELLS = 300;
 
     private const MIN_CASES = 5;
 

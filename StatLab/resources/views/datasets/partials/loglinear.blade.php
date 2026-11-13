@@ -97,7 +97,7 @@
                                         </div>
                                     </div>
                                 @else
-                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
+                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik, masing-masing dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
                                 @endif
                                 @break
 
@@ -140,7 +140,7 @@
                                         </div>
                                     </div>
                                 @else
-                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik (satu dependen dan satu independen) dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
+                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik (satu dependen dan satu independen), masing-masing dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
                                 @endif
                                 @break
 
@@ -154,7 +154,7 @@
                                                 @foreach ($factors as $c)
                                                     <label class="form-check form-check-inline small mb-1">
                                                         <input type="checkbox" class="form-check-input" name="lo_ms_vars[]" value="{{ $c->id }}" form="analysis-form"
-                                                               @checked(in_array((int) $c->id, $sel['ms_vars'], true))>
+                                                            @checked(in_array((int) $c->id, $sel['ms_vars'], true))>
                                                         <span class="form-check-label">{{ $c->column_name }} <span class="text-secondary">({{ $levelCounts[(int) $c->id] }})</span></span>
                                                     </label>
                                                 @endforeach
@@ -167,7 +167,7 @@
                                         </div>
                                     </div>
                                 @else
-                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
+                                    <div class="alert alert-secondary small mb-0">Butuh minimal dua variabel kategorik, masing-masing dengan 2–{{ $lo['maxLevels'] }} kategori.</div>
                                 @endif
                                 @break
                         @endswitch
