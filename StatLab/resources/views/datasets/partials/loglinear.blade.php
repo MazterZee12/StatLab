@@ -28,7 +28,7 @@
     };
 @endphp
 
-<div class="card mb-4" id="loglinear">
+<div class="card mb-4 test-card" id="loglinear">
     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="fw-semibold"><i class="bi bi-table me-1"></i> Loglinear
             <span class="text-secondary fw-normal small ms-1">hubungan antar variabel kategorik pada tabel kontingensi</span></span>
@@ -188,7 +188,7 @@
                             <div class="alert alert-warning mt-3 mb-0 small"><i class="bi bi-exclamation-triangle me-1"></i> {{ $lo['error'] }}</div>
                         @elseif ($lo['result'])
                             @php $res = $lo['result']; @endphp
-                            <div class="mt-3">
+                            <div class="mt-3 result-block">
                                 <h3 class="h6 fw-semibold mb-3">Hasil {{ $res['title'] }}</h3>
 
                                 @foreach ($res['tables'] as $table)

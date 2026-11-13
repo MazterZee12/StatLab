@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Dataset\UploadLimits;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDatasetRequest extends FormRequest
@@ -23,7 +24,7 @@ class StoreDatasetRequest extends FormRequest
             'file' => [
                 'required',
                 'file',
-                'max:20480', // 20 MB
+                'max:'.(UploadLimits::APP_MAX_MB * 1024), // 20 MB
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $extension = strtolower($value instanceof \Illuminate\Http\UploadedFile ? $value->getClientOriginalExtension() : '');
 
@@ -48,9 +49,13 @@ class StoreDatasetRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
+        $limits = UploadLimits::current();
+
         return [
-            'file.uploaded' => 'File gagal diunggah ke server. Biasanya karena ukurannya melebihi batas PHP (upload_max_filesize / post_max_size di php.ini, bawaan hanya 2 MB).',
-            'file.max' => 'Ukuran file maksimal 20 MB.',
+            'file.uploaded' => 'File gagal sampai ke server karena melebihi batas yang diizinkan PHP di server ini ('
+                .$limits['effective_mb'].' MB, dari upload_max_filesize = '.$limits['php_upload_mb'].' MB dan post_max_size = '
+                .$limits['php_post_mb'].' MB). Naikkan kedua nilai itu di php.ini (mis. 32M dan 40M), lalu restart server.',
+            'file.max' => 'Ukuran file maksimal '.UploadLimits::APP_MAX_MB.' MB.',
         ];
     }
 }

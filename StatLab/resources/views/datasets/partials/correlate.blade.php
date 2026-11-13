@@ -28,7 +28,7 @@
     };
 @endphp
 
-<div class="card mb-4" id="correlate">
+<div class="card mb-4 test-card" id="correlate">
     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="fw-semibold"><i class="bi bi-diagram-2 me-1"></i> Correlate
             <span class="text-secondary fw-normal small ms-1">korelasi, korelasi parsial, dan jarak</span></span>
@@ -210,7 +210,7 @@
                             <div class="alert alert-warning mt-3 mb-0 small"><i class="bi bi-exclamation-triangle me-1"></i> {{ $co['error'] }}</div>
                         @elseif ($co['result'])
                             @php $res = $co['result']; @endphp
-                            <div class="mt-3">
+                            <div class="mt-3 result-block">
                                 <h3 class="h6 fw-semibold mb-3">Hasil {{ $res['title'] }}</h3>
 
                                 @foreach ($res['tables'] as $table)

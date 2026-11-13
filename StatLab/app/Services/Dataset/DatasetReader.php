@@ -18,6 +18,9 @@ final class DatasetReader
 {
     public const MAX_ROWS = 100000;
 
+    /** XLSX di atas ukuran ini dibaca dengan pembaca bawaan lebih dulu (hemat memori). */
+    private const NATIVE_FIRST_BYTES = 3 * 1024 * 1024;
+
     private const DELIMITERS = [',', ';', "\t", '|'];
 
     private const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -198,7 +201,19 @@ final class DatasetReader
                 throw new DatasetReadException('File Excel tidak dapat dibaca: '.$e->getMessage());
             }
         } else {
-            if ($hasLibrary) {
+            // File besar: pembaca bawaan (streaming) jauh lebih hemat memori daripada PhpSpreadsheet,
+            // yang memuat seluruh workbook sekaligus. PhpSpreadsheet tetap jadi cadangan.
+            if ($hasLibrary && (int) @filesize($path) > self::NATIVE_FIRST_BYTES) {
+                try {
+                    [$matrix, $sheetName] = $this->readXlsxNative($path, $sheet, $limit);
+                } catch (DatasetReadException $e) {
+                    throw $e;
+                } catch (\Throwable $e) {
+                    $matrix = null;
+                }
+            }
+
+            if ($matrix === null && $hasLibrary) {
                 try {
                     [$matrix, $sheetName] = $this->readWithLibrary($path, $sheet, $limit);
                 } catch (DatasetReadException $e) {

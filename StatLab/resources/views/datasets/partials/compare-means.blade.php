@@ -31,7 +31,7 @@
     };
 @endphp
 
-<div class="card mb-4" id="compare-means">
+<div class="card mb-4 test-card" id="compare-means">
     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="fw-semibold"><i class="bi bi-arrow-left-right me-1"></i> Compare Means
             <span class="text-secondary fw-normal small ms-1">uji beda rata-rata</span></span>
@@ -216,7 +216,7 @@
                             <div class="alert alert-warning mt-3 mb-0 small"><i class="bi bi-exclamation-triangle me-1"></i> {{ $cm['error'] }}</div>
                         @elseif ($cm['result'])
                             @php $res = $cm['result']; @endphp
-                            <div class="mt-3">
+                            <div class="mt-3 result-block">
                                 <h3 class="h6 fw-semibold mb-3">Hasil {{ $res['title'] }}</h3>
 
                                 @foreach ($res['tables'] as $table)

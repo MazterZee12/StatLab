@@ -12,6 +12,7 @@ use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReadException;
 use App\Services\Dataset\LoglinearAnalyzer;
 use App\Services\Dataset\StatisticsCalculator;
+use App\Services\Dataset\WordReportBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -33,6 +34,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AnalysisController extends Controller implements HasMiddleware
 {
     private const EXPORT_DATA_ROWS = 10000;
+
+    /** Baris per halaman pada tabel data di dashboard; halaman bertambah otomatis bila data lebih banyak. */
+    private const DATA_PER_PAGE = 100;
+
+    /** Tabel data pada laporan Word dibatasi agar berkas tetap ringan dan mudah dibuka. */
+    private const WORD_DATA_ROWS = 500;
 
     public function __construct(
         private readonly DatasetLoader $loader,
@@ -56,6 +63,17 @@ class AnalysisController extends Controller implements HasMiddleware
         } catch (DatasetReadException $e) {
             return view('datasets.analysis', ['dataset' => $dataset, 'error' => $e->getMessage()]);
         }
+
+        // Tabel data di dasbor: seluruh baris (hasil filter) dibagi per 100 baris.
+        $total = (int) $analysis['filteredCount'];
+        $pages = max(1, (int) ceil($total / self::DATA_PER_PAGE));
+        $page = min($pages, max(1, (int) $request->query('dp', 1)));
+
+        $analysis['dataRows'] = array_slice($analysis['allRows'], ($page - 1) * self::DATA_PER_PAGE, self::DATA_PER_PAGE);
+        $analysis['dataPage'] = $page;
+        $analysis['dataPages'] = $pages;
+        $analysis['dataPerPage'] = self::DATA_PER_PAGE;
+        $analysis['dataOffset'] = ($page - 1) * self::DATA_PER_PAGE;
 
         return view('datasets.analysis', $analysis + ['dataset' => $dataset, 'error' => null]);
     }
@@ -86,6 +104,36 @@ class AnalysisController extends Controller implements HasMiddleware
         }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
+    public function exportWord(Request $request, Dataset $dataset): StreamedResponse|RedirectResponse
+    {
+        try {
+            $analysis = $this->analyze($request, $dataset);
+        } catch (DatasetReadException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'statlab_docx_');
+
+        try {
+            $this->buildWordReport($dataset, $analysis)->save($path);
+            $content = (string) file_get_contents($path);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Laporan Word gagal dibuat: '.$e->getMessage());
+        } finally {
+            @unlink($path);
+        }
+
+        if ($request->user()->id === $dataset->user_id) {
+            Activity::record($dataset->user_id, 'exported', $dataset, 'Word · '.number_format($analysis['filteredCount']).' baris');
+        }
+
+        $filename = (Str::slug($dataset->name) ?: 'dataset').'_analisis.docx';
+
+        return response()->streamDownload(function () use ($content) {
+            echo $content;
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+    }
+
     // ------------------------------------------------------------------ Analisis
 
     /** @return array<string, mixed> */
@@ -110,6 +158,107 @@ class AnalysisController extends Controller implements HasMiddleware
         $analysis['loglinear'] = $this->loglinear->build($analysis['columns'], $analysis['allRows'], $request->query());
 
         return $analysis;
+    }
+
+    // --------------------------------------------------------------------- Word
+
+    /** @param  array<string, mixed>  $a */
+    private function buildWordReport(Dataset $dataset, array $a): WordReportBuilder
+    {
+        $fmt = fn ($v, int $d = 2) => StatisticsCalculator::format($v, $d);
+        $word = new WordReportBuilder;
+
+        $word->title('Laporan analisis: '.$dataset->name);
+        $word->labeled('File', $dataset->original_filename);
+        $word->labeled('Versi data', $dataset->version_label);
+        $word->labeled('Dibuat pada', now()->format('d M Y H:i'));
+        $word->labeled('Jumlah baris', number_format($a['filteredCount']).($a['filterDescriptions'] !== [] ? ' dari '.number_format($a['totalCount']).' (setelah filter)' : ''));
+        $word->labeled('Jumlah variabel', number_format($dataset->total_columns));
+        $word->labeled('Sel kosong', number_format($a['missingCells']));
+        $word->labeled('Filter aktif', $a['filterDescriptions'] === [] ? 'Tidak ada' : implode('; ', $a['filterDescriptions']));
+
+        // Statistik
+        $word->heading('Statistik variabel numerik');
+        if ($a['stats'] === []) {
+            $word->text('Belum ada variabel numerik.', italic: true);
+        } else {
+            $rows = [];
+            foreach ($a['stats'] as ['column' => $column, 'stats' => $s]) {
+                $rows[] = [
+                    $column->column_name, (int) $s['n'], $fmt($s['mean']), $fmt($s['median']),
+                    $s['modes'] === [] ? '-' : implode(', ', array_map(fn ($m) => $fmt($m), array_slice($s['modes'], 0, 3))),
+                    $fmt($s['min']), $fmt($s['max']), $fmt($s['range']), $fmt($s['variance'], 3), $fmt($s['std_dev'], 3),
+                ];
+            }
+            $word->table(['Variabel', 'N', 'Mean', 'Median', 'Modus', 'Min', 'Max', 'Range', 'Varians', 'Std. dev'], $rows);
+            $word->text('Varians dan simpangan baku memakai rumus sampel (n − 1). Sel kosong diabaikan.', italic: true, color: '66728A');
+        }
+
+        // Frekuensi
+        if ($a['categoricalColumns']->isNotEmpty()) {
+            $word->heading('Frekuensi variabel kategorik');
+            foreach ($a['categoricalColumns'] as $column) {
+                $freq = $this->calc->frequencies($this->analyzer->labels($a['allRows'], $column->position - 1), 50);
+                $word->heading($column->column_name, 2);
+                $word->table(
+                    ['Kategori', 'Jumlah', 'Persen (%)'],
+                    array_map(fn ($item) => [$item['label'], (int) $item['count'], $fmt($item['percent'])], $freq)
+                );
+            }
+        }
+
+        // Hasil uji yang sudah dijalankan
+        $tests = array_filter([
+            $a['compareMeans']['result'] ?? null,
+            $a['correlate']['result'] ?? null,
+            $a['loglinear']['result'] ?? null,
+        ]);
+
+        foreach ($tests as $result) {
+            $word->heading($result['title']);
+            $word->labeled('Kesimpulan', $result['conclusion']);
+
+            foreach ($result['tables'] as $table) {
+                $pcols = $table['pcols'] ?? [];
+                $word->heading($table['title'], 2);
+                $word->table(
+                    array_map('strval', $table['headers']),
+                    array_map(function (array $cells) use ($pcols) {
+                        $out = [];
+                        foreach (array_values($cells) as $i => $v) {
+                            $out[] = match (true) {
+                                $v === null => '-',
+                                is_string($v) => $v,
+                                in_array($i, $pcols, true) => $v < 0.001 ? '< 0.001' : number_format($v, 3, '.', ''),
+                                is_int($v) => $v,
+                                default => number_format($v, 3, '.', ''),
+                            };
+                        }
+
+                        return $out;
+                    }, $table['rows'])
+                );
+            }
+
+            if ($result['notes'] !== []) {
+                $word->bullets($result['notes']);
+            }
+        }
+
+        // Data
+        $word->heading('Data'.($a['filterDescriptions'] !== [] ? ' hasil filter' : ''));
+        $shown = array_slice($a['allRows'], 0, self::WORD_DATA_ROWS);
+        $word->table(
+            $a['headers'],
+            array_map(fn (array $row) => array_map(fn ($cell) => ColumnProfiler::isMissing($cell) ? '' : (string) $cell, $row), $shown),
+            fontHalfPoints: 16,
+        );
+
+        if ($a['filteredCount'] > self::WORD_DATA_ROWS) {
+            $word->text('Tabel dibatasi '.number_format(self::WORD_DATA_ROWS).' baris pertama dari '.number_format($a['filteredCount']).' baris. Gunakan Unduh Excel untuk data lengkap.', italic: true, color: '66728A');
+        }
+
+        return $word;
     }
 
     // -------------------------------------------------------------------- Excel

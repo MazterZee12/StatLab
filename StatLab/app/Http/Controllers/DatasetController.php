@@ -16,6 +16,7 @@ use App\Services\Dataset\DatasetCleaner;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReader;
 use App\Services\Dataset\DatasetReadException;
+use App\Services\Dataset\UploadLimits;
 use App\Services\Dataset\VariableEditor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,8 @@ use Throwable;
 
 class DatasetController extends Controller implements HasMiddleware
 {
-    private const PREVIEW_ROWS = 15;
+    /** Jumlah baris per halaman di pratinjau. Bila data lebih banyak, halaman bertambah otomatis. */
+    public const PREVIEW_PER_PAGE = 100;
 
     public static function middleware(): array
     {
@@ -65,11 +67,14 @@ class DatasetController extends Controller implements HasMiddleware
 
     public function create(): View
     {
-        return view('datasets.create');
+        return view('datasets.create', ['limits' => UploadLimits::current()]);
     }
 
     public function store(StoreDatasetRequest $request, DatasetReader $reader, ColumnProfiler $profiler): RedirectResponse
     {
+        // Berkas besar butuh lebih banyak memori dan waktu untuk dibaca dan dianalisis.
+        UploadLimits::prepareForHeavyWork();
+
         $file = $request->file('file');
         $format = $this->resolveFormat($file->getClientOriginalExtension());
         $size = (int) $file->getSize();
@@ -130,18 +135,24 @@ class DatasetController extends Controller implements HasMiddleware
             ->with('success', 'Dataset berhasil diunggah. Periksa tipe variabel di tab "Variabel" sebelum menganalisis.');
     }
 
-    public function show(Dataset $dataset, DatasetReader $reader): View
+    public function show(Request $request, Dataset $dataset, DatasetReader $reader): View
     {
         $dataset->load('columns', 'user');
+
+        $perPage = self::PREVIEW_PER_PAGE;
+        $total = (int) $dataset->total_rows;
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = min($pages, max(1, (int) $request->query('page', 1)));
 
         $headers = [];
         $rows = [];
         $previewError = null;
 
         try {
-            $preview = $this->readDataset($dataset, $reader, self::PREVIEW_ROWS);
+            // Cukup membaca sampai akhir halaman yang diminta; kunci array = nomor baris sebenarnya (mulai 0).
+            $preview = $this->readDataset($dataset, $reader, $page * $perPage);
             $headers = $preview['headers'];
-            $rows = $preview['rows'];
+            $rows = array_slice($preview['rows'], ($page - 1) * $perPage, $perPage, true);
         } catch (DatasetReadException $e) {
             $previewError = $e->getMessage();
         }
@@ -153,6 +164,10 @@ class DatasetController extends Controller implements HasMiddleware
             'headers' => $headers,
             'rows' => $rows,
             'previewError' => $previewError,
+            'previewPage' => $page,
+            'previewPages' => $pages,
+            'previewPerPage' => $perPage,
+            'previewTotal' => $total,
             'activeLayer' => (new DatasetLoader($reader))->layer($dataset),
             'missingCells' => (int) $dataset->columns->sum('missing_count'),
         ]);

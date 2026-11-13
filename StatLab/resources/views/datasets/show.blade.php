@@ -122,7 +122,7 @@
                             <tbody>
                                 @foreach ($rows as $i => $row)
                                     <tr>
-                                        <td class="rownum">{{ $i + 1 }}</td>
+                                        <td class="rownum">{{ number_format($i + 1) }}</td>
                                         @foreach ($row as $c => $cell)
                                             @if ($cell === null || trim($cell) === '')
                                                 <td class="text-secondary fst-italic">kosong</td>
@@ -136,8 +136,39 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="px-3 py-2 small text-secondary border-top">
-                        Menampilkan {{ count($rows) }} dari {{ number_format($dataset->total_rows) }} baris.
+                    @php
+                        $firstRow = $previewTotal === 0 ? 0 : (($previewPage - 1) * $previewPerPage) + 1;
+                        $lastRow = $firstRow === 0 ? 0 : $firstRow + count($rows) - 1;
+                        $pageUrl = fn (int $n) => route('datasets.show', ['dataset' => $dataset, 'page' => $n]).'#pratinjau';
+                        $winFrom = max(1, $previewPage - 2);
+                        $winTo = min($previewPages, $previewPage + 2);
+                    @endphp
+                    <div class="px-3 py-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="small text-secondary">
+                            Menampilkan baris {{ number_format($firstRow) }}&ndash;{{ number_format($lastRow) }}
+                            dari {{ number_format($previewTotal) }} baris
+                            @if ($previewPages > 1) &middot; halaman {{ $previewPage }} dari {{ $previewPages }} @endif
+                        </span>
+
+                        @if ($previewPages > 1)
+                            <nav aria-label="Halaman pratinjau">
+                                <ul class="pagination pagination-sm mb-0">
+                                    <li class="page-item {{ $previewPage <= 1 ? 'disabled' : '' }}"><a class="page-link" href="{{ $pageUrl(max(1, $previewPage - 1)) }}">&laquo;</a></li>
+                                    @if ($winFrom > 1)
+                                        <li class="page-item"><a class="page-link" href="{{ $pageUrl(1) }}">1</a></li>
+                                        @if ($winFrom > 2) <li class="page-item disabled"><span class="page-link">&hellip;</span></li> @endif
+                                    @endif
+                                    @for ($n = $winFrom; $n <= $winTo; $n++)
+                                        <li class="page-item {{ $n === $previewPage ? 'active' : '' }}"><a class="page-link" href="{{ $pageUrl($n) }}">{{ $n }}</a></li>
+                                    @endfor
+                                    @if ($winTo < $previewPages)
+                                        @if ($winTo < $previewPages - 1) <li class="page-item disabled"><span class="page-link">&hellip;</span></li> @endif
+                                        <li class="page-item"><a class="page-link" href="{{ $pageUrl($previewPages) }}">{{ $previewPages }}</a></li>
+                                    @endif
+                                    <li class="page-item {{ $previewPage >= $previewPages ? 'disabled' : '' }}"><a class="page-link" href="{{ $pageUrl(min($previewPages, $previewPage + 1)) }}">&raquo;</a></li>
+                                </ul>
+                            </nav>
+                        @endif
                     </div>
                 @endif
             </div>

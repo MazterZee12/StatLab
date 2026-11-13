@@ -18,10 +18,18 @@
             <form method="POST" action="{{ route('datasets.store') }}" enctype="multipart/form-data" id="upload-form" class="card">
                 @csrf
                 <div class="card-body p-4">
+                    @if ($limits['limited_by_php'])
+                        <div class="alert alert-warning small">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Server ini baru mengizinkan file sampai <strong>{{ $limits['effective_mb'] }} MB</strong>, lebih kecil dari batas aplikasi ({{ $limits['app_mb'] }} MB).
+                            Untuk file lebih besar, minta pengelola server menaikkan <code>upload_max_filesize</code> dan <code>post_max_size</code> di php.ini.
+                        </div>
+                    @endif
+                    <div class="alert alert-danger small d-none" id="size-error"></div>
                     <label class="dropzone d-block mb-4" id="dropzone" for="file">
                         <i class="bi bi-cloud-arrow-up"></i>
                         <div class="fw-semibold mt-2" id="file-label">Klik untuk memilih file, atau seret ke sini</div>
-                        <div class="small text-secondary">CSV, TXT, XLSX, XLS &middot; maksimal 20 MB &middot; hingga 100.000 baris</div>
+                        <div class="small text-secondary">CSV, TXT, XLSX, XLS &middot; maksimal {{ rtrim(rtrim(number_format($limits['effective_mb'], 1), '0'), '.') }} MB &middot; hingga 100.000 baris</div>
                         <input type="file" id="file" name="file" class="d-none" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
                     </label>
 
@@ -49,12 +57,12 @@
         <div class="col-xl-4 mt-3 mt-xl-0">
             <div class="card">
                 <div class="card-body">
-                    <h6 class="section-title mb-3">Setelah diunggah</h6>
+                    <h6 class="section-title mb-3">Setelah file diunggah</h6>
                     <ul class="small text-secondary ps-3 mb-0">
-                        <li class="mb-1">Encoding dan pemisah kolom CSV dideteksi otomatis.</li>
-                        <li class="mb-1">Tipe variabel (numerik, kategorik, tanggal, teks) ditebak otomatis dan bisa Anda ubah.</li>
-                        <li class="mb-1">Nilai <code>NA</code>, <code>null</code>, <code>-</code>, dan sel kosong dihitung sebagai data kosong.</li>
-                        <li>File asli tidak pernah diubah; hasil pembersihan disimpan terpisah.</li>
+                        <li class="mb-2">Anda tidak perlu mengatur apa pun. Sistem otomatis mengenali huruf, simbol, dan tanda pemisah antar kolom di file Anda.</li>
+                        <li class="mb-2">Setiap kolom ditebak jenisnya: angka, kategori (misalnya laki-laki/perempuan), tanggal, atau teks biasa. Kalau tebakannya kurang pas, Anda bisa mengubahnya sendiri.</li>
+                        <li class="mb-2">Sel yang berisi <code>NA</code>, <code>null</code>, tanda <code>-</code>, atau dibiarkan kosong dianggap sebagai data yang belum terisi.</li>
+                        <li>File asli Anda aman dan tidak pernah diubah. Kalau Anda merapikan atau mengedit data, hasilnya disimpan sebagai salinan terpisah.</li>
                     </ul>
                 </div>
             </div>
@@ -69,10 +77,19 @@
         const zone = document.getElementById('dropzone');
         const label = document.getElementById('file-label');
         const nameInput = document.getElementById('name');
+        const sizeError = document.getElementById('size-error');
+        const maxBytes = @json($limits['effective_bytes']);
+        const maxMb = @json($limits['effective_mb']);
 
         const showFile = () => {
             const file = input.files[0];
             if (!file) return;
+            const tooBig = file.size > maxBytes;
+            sizeError.classList.toggle('d-none', !tooBig);
+            document.getElementById('submit-btn').disabled = tooBig;
+            if (tooBig) {
+                sizeError.textContent = `File ini ${(file.size / 1024 / 1024).toFixed(1)} MB, sedangkan batas di server ini ${maxMb} MB. Perkecil file atau minta pengelola server menaikkan batas unggah.`;
+            }
             label.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
             if (!nameInput.value) nameInput.placeholder = file.name.replace(/\.[^.]+$/, '');
         };

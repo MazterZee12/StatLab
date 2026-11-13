@@ -38,6 +38,7 @@ Route::middleware('auth')->group(function () {
     // Analisis & dashboard (hanya baca; akses mengikuti DatasetPolicy::view)
     Route::get('datasets/{dataset}/analysis', [AnalysisController::class, 'show'])->name('datasets.analysis');
     Route::get('datasets/{dataset}/analysis/export', [AnalysisController::class, 'export'])->name('datasets.analysis.export');
+    Route::get('datasets/{dataset}/analysis/export-word', [AnalysisController::class, 'exportWord'])->name('datasets.analysis.word');
 
     Route::get('history', [HistoryController::class, 'index'])->name('history.index');
     Route::get('datasets/{dataset}/columns', [DatasetController::class, 'columns'])->name('datasets.columns');
