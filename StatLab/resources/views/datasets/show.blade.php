@@ -13,22 +13,29 @@
 @section('content')
     {{-- Header --}}
     <div class="mb-4">
-        <a href="{{ route('datasets.index') }}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Semua dataset</a>
+        <a href="{{ route('datasets.index') }}" class="btn btn-light border btn-sm mb-3">
+            <i class="bi bi-arrow-left me-1"></i> Kembali ke daftar dataset
+        </a>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
-            <div>
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div class="min-w-0">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <h1 class="page-title h3">{{ $dataset->name }}</h1>
+                    <h1 class="page-title h3 mb-0">{{ $dataset->display_name }}</h1>
                     <span class="badge text-bg-{{ $dataset->status_color }}">{{ $dataset->status_label }}</span>
                 </div>
-                <p class="page-sub">
-                    <i class="bi bi-file-earmark-text"></i> {{ $dataset->original_filename }}
-                    &middot; <span class="text-uppercase">{{ $dataset->file_format }}</span>
-                    @if ($dataset->sheet_name) &middot; sheet "{{ $dataset->sheet_name }}" @endif
-                    &middot; {{ $dataset->formatted_size }}
-                    &middot; diunggah {{ $dataset->created_at->diffForHumans() }}
-                    @if ($dataset->user) oleh {{ $dataset->user->name }} @endif
-                </p>
+
+                <ul class="list-unstyled d-flex flex-wrap gap-2 mt-3 mb-0 dataset-meta">
+                    <li title="Nama file yang Anda unggah"><i class="bi bi-file-earmark-text"></i> {{ $dataset->original_filename }}</li>
+                    <li><i class="bi bi-file-earmark-spreadsheet"></i> Jenis: {{ $dataset->format_label }}</li>
+                    @if ($dataset->sheet_name)
+                        <li><i class="bi bi-table"></i> Lembar: {{ $dataset->sheet_name }}</li>
+                    @endif
+                    <li><i class="bi bi-hdd"></i> Ukuran: {{ $dataset->formatted_size }}</li>
+                    <li>
+                        <i class="bi bi-clock"></i> Diunggah {{ $dataset->created_at->diffForHumans() }}
+                        @if ($dataset->user) oleh {{ $dataset->user->name }} @endif
+                    </li>
+                </ul>
             </div>
 
             <div class="d-flex flex-wrap gap-2">
@@ -99,13 +106,20 @@
         <div class="tab-content">
             {{-- Pratinjau --}}
             <div class="tab-pane fade show active" id="pratinjau">
-                @can('update', $dataset)
-                    <div class="d-flex justify-content-end px-3 py-2 border-bottom bg-light">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom bg-light">
+                    <span class="small text-secondary">
+                        Ini cuplikan isi data Anda, persis seperti yang akan dipakai untuk analisis
+                        ({{ $dataset->version_label }}). Geser tabel ke samping atau ke bawah untuk melihat semuanya.
+                        @cannot('update', $dataset)
+                            Anda hanya bisa melihat data ini, tidak bisa mengubahnya.
+                        @endcannot
+                    </span>
+                    @can('update', $dataset)
                         <a href="{{ route('datasets.data', $dataset) }}" class="btn btn-warning btn-sm">
                             <i class="bi bi-pencil-square me-1"></i> Edit data
                         </a>
-                    </div>
-                @endcan
+                    @endcan
+                </div>
                 @if ($previewError)
                     <div class="alert alert-danger m-3">{{ $previewError }}</div>
                 @else
@@ -175,12 +189,17 @@
 
             {{-- Variabel --}}
             <div class="tab-pane fade" id="variabel">
-                @can('update', $dataset)
-                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
-                        <span class="small text-secondary">Ubah, hapus, atau tambah variabel; atur tipe, lebar, desimal, dan skala.</span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom bg-light">
+                    <span class="small text-secondary">
+                        Daftar kolom pada data Anda beserta jenisnya (angka, teks, tanggal, dan lain-lain).
+                        @can('update', $dataset)
+                            Anda bisa mengganti nama, jenis, atau menambah dan menghapus kolom di sini.
+                        @endcan
+                    </span>
+                    @can('update', $dataset)
                         <a href="{{ route('datasets.columns', $dataset) }}" class="btn btn-primary btn-sm"><i class="bi bi-sliders me-1"></i> Atur variabel</a>
-                    </div>
-                @endcan
+                    @endcan
+                </div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <thead>
@@ -368,6 +387,8 @@
 
 @push('styles')
 <style>
+    .dataset-meta li { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: .25rem .75rem; max-width: 100%; overflow-wrap: anywhere; }
+    .dataset-meta li i { color: #64748b; }
     @media (min-width: 992px) { .border-start-lg { border-left: 1px solid #e8eaf2; } }
 </style>
 @endpush

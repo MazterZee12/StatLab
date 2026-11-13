@@ -64,6 +64,29 @@ class Dataset extends Model
         return Attribute::get(fn () => self::STATUS_COLORS[$this->status] ?? 'secondary');
     }
 
+    /** Nama yang enak dibaca: garis bawah jadi spasi, titik/simbol di ujung dibuang. */
+    protected function displayName(): Attribute
+    {
+        return Attribute::get(function () {
+            $clean = trim(preg_replace('/[\s_]+/', ' ', (string) $this->name));
+            $clean = trim($clean, " .-_");
+
+            return $clean !== '' ? $clean : (string) $this->name;
+        });
+    }
+
+    /** Nama jenis file dalam bahasa sehari-hari. */
+    protected function formatLabel(): Attribute
+    {
+        return Attribute::get(fn () => match (strtolower((string) $this->file_format)) {
+            'xlsx' => 'Excel (.xlsx)',
+            'xls' => 'Excel (.xls)',
+            'csv' => 'CSV',
+            'txt', 'tsv' => 'Teks (CSV/TSV)',
+            default => strtoupper((string) $this->file_format),
+        });
+    }
+
     protected function formattedSize(): Attribute
     {
         return Attribute::get(fn () => Number::fileSize((int) $this->file_size, precision: 1));

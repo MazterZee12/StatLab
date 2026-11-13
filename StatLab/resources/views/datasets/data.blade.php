@@ -20,9 +20,11 @@
 
 @section('content')
     <div class="mb-3">
-        <a href="{{ route('datasets.show', $dataset) }}" class="text-decoration-none small back-link"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
+        <a href="{{ route('datasets.show', $dataset) }}#pratinjau" class="btn btn-light border btn-sm mb-3">
+            <i class="bi bi-arrow-left me-1"></i> Kembali ke halaman dataset
+        </a>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-1">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
                 <h1 class="page-title h3 mb-1">Edit data</h1>
                 <p class="page-sub mb-0">
@@ -33,7 +35,7 @@
 
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span id="pendingBadge" class="badge text-bg-light border d-none"></span>
-                <button type="button" id="btnDiscard" class="btn btn-light border btn-sm" disabled>
+                <button type="button" id="btnDiscard" class="btn btn-light border btn-sm d-none">
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Batalkan
                 </button>
                 <button type="button" id="btnSave" class="btn btn-primary btn-sm" disabled>
@@ -54,16 +56,21 @@
     <div class="alert alert-light border small d-flex gap-2 align-items-start">
         <i class="bi bi-info-circle text-primary mt-1"></i>
         <div>
-            <strong>Cara memakai:</strong> klik sel lalu ketik nilai baru. Kosongkan sel untuk menghapus nilainya (menjadi kosong),
-            atau isi sel berwarna kuning untuk melengkapi data kosong. Tombol
-            <i class="bi bi-plus-lg"></i> menyisipkan baris baru di bawah baris itu, tombol <i class="bi bi-trash"></i> menandai baris untuk dihapus.
-            Perubahan baru tersimpan setelah menekan <strong>Simpan perubahan</strong>.
-            <div class="text-secondary mt-1">
-                File asli yang Anda unggah tidak berubah; hasil edit disimpan sebagai salinan kerja.
+            <strong>Cara memakai</strong>
+            <ul class="mb-2 mt-1 ps-3">
+                <li><strong>Mengubah isi:</strong> klik kotak yang ingin diubah, lalu ketik nilai barunya.</li>
+                <li><strong>Mengosongkan isi:</strong> hapus semua tulisan di kotak itu.</li>
+                <li><strong>Melengkapi data yang bolong:</strong> kotak berwarna kuning berarti datanya masih kosong. Klik lalu isi saja.</li>
+                <li><strong>Menambah baris:</strong> tekan <i class="bi bi-plus-lg"></i> untuk menyisipkan baris baru tepat di bawah baris itu.</li>
+                <li><strong>Menghapus baris:</strong> tekan <i class="bi bi-trash"></i> untuk menandai baris yang tidak diperlukan. Baris baru benar-benar hilang setelah Anda menyimpan.</li>
+                <li><strong>Menyimpan:</strong> semua perubahan baru dipakai setelah Anda menekan <strong>Simpan perubahan</strong>. Kalau berubah pikiran, tekan <strong>Batalkan</strong> (tombol ini muncul setelah ada yang Anda ubah).</li>
+            </ul>
+            <div class="text-secondary">
+                Tenang, file asli yang Anda unggah tidak ikut berubah. Hasil edit disimpan sebagai salinan terpisah.
                 @if ($cleanedActive)
-                    Dataset ini sudah dibersihkan, jadi perubahan disimpan ke <em>hasil pembersihan</em> dan akan tergantikan bila pembersihan dijalankan ulang.
+                    Data ini sudah pernah dibersihkan, jadi hasil edit akan ditulis ke hasil pembersihan dan akan terganti bila Anda menjalankan pembersihan lagi.
                 @endif
-                Untuk mengisi sel kosong secara otomatis (rata-rata, median, modus) gunakan tab <em>Pembersihan</em>.
+                Mau mengisi data kosong secara otomatis (pakai rata-rata, median, atau nilai yang paling sering muncul)? Gunakan tab <em>Pembersihan</em>.
             </div>
         </div>
     </div>
@@ -258,7 +265,9 @@
     function refresh() {
         const total = pending.size + deleted.size + newRows().length;
         btnSave.disabled = saving || total === 0;
-        btnDiscard.disabled = saving || total === 0;
+        // Tombol "Batalkan" baru muncul setelah ada yang diubah.
+        btnDiscard.classList.toggle('d-none', total === 0);
+        btnDiscard.disabled = saving;
         badge.classList.toggle('d-none', total === 0);
         badge.textContent = total + ' perubahan belum disimpan';
     }

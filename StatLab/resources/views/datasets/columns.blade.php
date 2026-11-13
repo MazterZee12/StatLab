@@ -16,11 +16,14 @@
 
 @section('content')
     <div class="mb-4 head-block">
-        <a href="{{ route('datasets.show', $dataset) }}#variabel" class="text-decoration-none small back-link"><i class="bi bi-arrow-left"></i> Kembali ke dataset</a>
-        <h1 class="page-title h3 mt-1">Atur variabel</h1>
+        <a href="{{ route('datasets.show', $dataset) }}#variabel" class="btn btn-light border btn-sm mb-3">
+            <i class="bi bi-arrow-left me-1"></i> Kembali ke halaman dataset
+        </a>
+        <h1 class="page-title h3">Atur variabel</h1>
         <p class="page-sub">
-            {{ $dataset->name }} &middot; <span id="variable-count">{{ count($rows) }}</span> variabel.
-            Ubah nama, tipe, lebar, desimal, dan skala; hapus atau tambah variabel. File yang Anda unggah tidak berubah.
+            Data <strong>{{ $dataset->display_name }}</strong> punya <span id="variable-count">{{ count($rows) }}</span> variabel (kolom).
+            Di sini Anda bisa mengganti nama kolom, menentukan jenis isinya (angka, teks, tanggal), serta menambah atau menghapus kolom.
+            Tenang, file yang Anda unggah tidak ikut berubah.
         </p>
     </div>
 
@@ -59,25 +62,61 @@
         </div>
 
         <details class="border-top">
-            <summary class="px-3 py-3 small fw-medium" style="cursor:pointer"><i class="bi bi-info-circle me-1"></i> Panduan tipe, lebar, desimal, dan skala</summary>
+            <summary class="px-3 py-3 small fw-medium" style="cursor:pointer"><i class="bi bi-info-circle me-1"></i> Panduan: apa arti Tipe, Lebar, Desimal, dan Skala?</summary>
             <div class="px-3 pb-3 small">
+                <p class="text-secondary">Tidak perlu khawatir salah pilih. Pengaturan ini hanya mengubah <em>cara data ditampilkan dan dianalisis</em>, bukan isi file Anda.</p>
+
+                <div class="fw-semibold mb-2">1. Tipe: jenis isi kolom</div>
                 <div class="table-responsive mb-3">
-                    <table class="table table-sm mb-0" style="max-width: 640px">
-                        <thead><tr><th>Tipe</th><th>Contoh tampilan</th></tr></thead>
+                    <table class="table table-sm mb-0" style="max-width: 760px">
+                        <thead><tr><th>Tipe</th><th>Dipakai untuk</th><th>Contoh tampilan</th></tr></thead>
                         <tbody>
-                            @foreach (\App\Models\DatasetColumn::TYPES as $value => $label)
-                                <tr><td>{{ $label }}</td><td class="font-monospace">{{ \App\Models\DatasetColumn::TYPE_EXAMPLES[$value] }}</td></tr>
+                            @foreach ([
+                                'numeric' => 'Angka biasa, misalnya nilai ujian, umur, atau tinggi badan.',
+                                'comma' => 'Angka dengan pemisah ribuan memakai koma.',
+                                'dot' => 'Angka dengan pemisah ribuan memakai titik (gaya Indonesia).',
+                                'scientific' => 'Angka yang sangat besar atau sangat kecil, ditulis singkat.',
+                                'date' => 'Tanggal. Ditampilkan hari-bulan-tahun, jadi 31/12/2026 dibaca 31 Desember 2026.',
+                                'dollar' => 'Nilai uang dalam dolar.',
+                                'custom_currency' => 'Nilai uang dengan simbol pilihan Anda, misalnya Rp.',
+                                'string' => 'Teks bebas, misalnya nama, alamat, atau keterangan.',
+                                'restricted_numeric' => 'Bilangan bulat yang diawali angka nol, misalnya kode atau nomor induk (00123).',
+                            ] as $value => $meaning)
+                                <tr>
+                                    <td class="text-nowrap">{{ \App\Models\DatasetColumn::TYPES[$value] }}</td>
+                                    <td>{{ $meaning }}</td>
+                                    <td class="font-monospace text-nowrap">{{ \App\Models\DatasetColumn::TYPE_EXAMPLES[$value] }}</td>
+                                </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+
+                <div class="fw-semibold mb-1">2. Lebar: seberapa panjang tampilannya</div>
+                <p class="text-secondary mb-3">
+                    Batas jumlah karakter yang ditampilkan, termasuk tanda minus, titik, koma, dan simbol.
+                    Angka yang terlalu panjang akan tampil <span class="font-monospace">****</span>, tetapi nilai aslinya tetap aman.
+                    Teks yang terlalu panjang hanya dipotong di layar. Kalau ragu, biarkan saja seperti bawaannya.
+                </p>
+
+                <div class="fw-semibold mb-1">3. Desimal: jumlah angka di belakang koma</div>
+                <p class="text-secondary mb-3">
+                    Contoh: angka 7,456 dengan desimal 2 tampil sebagai 7,46. Ini hanya mengatur tampilan, nilai asli di file tidak dibulatkan.
+                    Pilihan ini berlaku untuk tipe Numeric, Comma, Dot, Scientific, Dollar, dan Custom currency.
+                </p>
+
+                <div class="fw-semibold mb-1">4. Skala: cara data dianalisis</div>
+                <ul class="text-secondary mb-3 ps-3">
+                    <li class="mb-1"><strong>Scale</strong>: untuk angka yang bisa dihitung, seperti nilai, umur, atau penghasilan. Cocok untuk rata-rata, histogram, dan scatter plot.</li>
+                    <li class="mb-1"><strong>Nominal</strong>: untuk kelompok tanpa urutan, seperti jenis kelamin, jurusan, atau kota. Cocok untuk tabel frekuensi, diagram batang, dan diagram lingkaran.</li>
+                    <li><strong>Ordinal</strong>: untuk kelompok yang punya urutan, seperti tingkat kepuasan (rendah, sedang, tinggi) atau peringkat. Dianalisis seperti kategori.</li>
+                </ul>
+                <p class="text-secondary mb-3">Kolom bertipe String (teks) tidak bisa memakai skala Scale.</p>
+
+                <div class="fw-semibold mb-1">Menambah dan menghapus variabel</div>
                 <ul class="text-secondary mb-0 ps-3">
-                    <li class="mb-1"><strong>Lebar</strong>: jumlah karakter maksimum yang ditampilkan, termasuk tanda minus, titik/koma, dan simbol. Angka yang tidak muat tampil sebagai <span class="font-monospace">****</span> (nilai aslinya tetap ada); teks yang lebih panjang dari lebar dipotong saat ditampilkan.</li>
-                    <li class="mb-1"><strong>Desimal</strong>: jumlah angka di belakang koma yang ditampilkan. Hanya mengatur tampilan, nilai di file tidak dibulatkan. Berlaku untuk Numeric, Comma, Dot, Scientific, Dollar, dan Custom currency.</li>
-                    <li class="mb-1"><strong>Date</strong> selalu tampil <span class="font-monospace">dd-mm-yyyy</span> (lebar 10); tanggal <span class="font-monospace">31/12/2026</span> dibaca hari lebih dulu. <strong>Restricted numeric</strong> hanya untuk bilangan bulat tak negatif, ditampilkan dengan nol di depan sampai selebar Lebar (maks. 16).</li>
-                    <li class="mb-1"><strong>Custom currency</strong> memakai simbol yang Anda isi dengan gaya angka Indonesia (<span class="font-monospace">Rp 1.234,56</span>).</li>
-                    <li class="mb-1"><strong>Scale</strong> dianalisis sebagai angka (rata-rata, histogram, scatter, filter rentang). <strong>Nominal</strong> dan <strong>Ordinal</strong> dianalisis sebagai kategori (frekuensi, bar/pie chart, filter kategori). Tipe String tidak bisa berskala Scale.</li>
-                    <li><strong>Variabel baru</strong> dibuat dengan semua sel kosong. <strong>Menghapus</strong> variabel hanya mengeluarkannya dari dataset ini; file unggahan asli tetap utuh dan bisa diunduh.</li>
+                    <li class="mb-1"><strong>Variabel baru</strong> dibuat dengan semua isi kosong, jadi bisa Anda isi nanti lewat Edit data.</li>
+                    <li><strong>Menghapus variabel</strong> hanya mengeluarkannya dari dataset ini. File yang Anda unggah tetap utuh dan masih bisa diunduh.</li>
                 </ul>
             </div>
         </details>
