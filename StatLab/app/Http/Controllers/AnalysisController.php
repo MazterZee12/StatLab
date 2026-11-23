@@ -11,6 +11,7 @@ use App\Services\Dataset\DatasetAnalyzer;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReadException;
 use App\Services\Dataset\LoglinearAnalyzer;
+use App\Services\Dataset\ResultExplainer;
 use App\Services\Dataset\StatisticsCalculator;
 use App\Services\Dataset\WordReportBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +49,7 @@ class AnalysisController extends Controller implements HasMiddleware
         private readonly CompareMeansAnalyzer $compareMeans,
         private readonly CorrelateAnalyzer $correlate,
         private readonly LoglinearAnalyzer $loglinear,
+        private readonly ResultExplainer $explainer,
     ) {}
 
     public static function middleware(): array
@@ -157,7 +159,35 @@ class AnalysisController extends Controller implements HasMiddleware
         // Loglinear (general, logit, model selection) memakai baris terfilter yang sama.
         $analysis['loglinear'] = $this->loglinear->build($analysis['columns'], $analysis['allRows'], $request->query());
 
+        $analysis['explain'] = $this->explanations($dataset, $analysis);
+
         return $analysis;
+    }
+
+    /**
+     * Penjelasan otomatis untuk tiap bagian dashboard, dirakit dari angka data peneliti itu sendiri.
+     *
+     * @param  array<string, mixed>  $a
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function explanations(Dataset $dataset, array $a): array
+    {
+        $charts = $a['charts'];
+        $totalCells = max(1, (int) $a['filteredCount'] * (int) $dataset->total_columns);
+
+        return [
+            'summary' => $this->explainer->summary(
+                (int) $a['filteredCount'], (int) $a['totalCount'], (int) $dataset->total_columns,
+                $a['numericColumns']->count(), $a['categoricalColumns']->count(),
+                (int) $a['missingCells'], $totalCells, $a['missingByColumn'], $a['filterDescriptions'],
+            ),
+            'variable' => $a['focusColumn'] && $a['focus'] ? $this->explainer->variable($a['focusColumn']->column_name, $a['focus']) : [],
+            'statsOverview' => $this->explainer->statsOverview($a['stats']),
+            'histogram' => $charts['histogram'] ? $this->explainer->histogram($charts['histogram']['column'], $charts['histogram'], $a['focus']) : [],
+            'bar' => $charts['category'] ? $this->explainer->bar($charts['category']['column'], $charts['category']['items']) : [],
+            'pie' => $charts['category'] ? $this->explainer->pie($charts['category']['column'], $charts['category']['items']) : [],
+            'scatter' => $charts['scatter'] ? $this->explainer->scatter($charts['scatter']) : [],
+        ];
     }
 
     // --------------------------------------------------------------------- Word
@@ -177,6 +207,8 @@ class AnalysisController extends Controller implements HasMiddleware
         $word->labeled('Sel kosong', number_format($a['missingCells']));
         $word->labeled('Filter aktif', $a['filterDescriptions'] === [] ? 'Tidak ada' : implode('; ', $a['filterDescriptions']));
 
+        $this->wordExplanation($word, 'Penjelasan ringkasan data', $a['explain']['summary'] ?? []);
+
         // Statistik
         $word->heading('Statistik variabel numerik');
         if ($a['stats'] === []) {
@@ -192,6 +224,18 @@ class AnalysisController extends Controller implements HasMiddleware
             }
             $word->table(['Variabel', 'N', 'Mean', 'Median', 'Modus', 'Min', 'Max', 'Range', 'Varians', 'Std. dev'], $rows);
             $word->text('Varians dan simpangan baku memakai rumus sampel (n − 1). Sel kosong diabaikan.', italic: true, color: '66728A');
+            $this->wordExplanation($word, 'Penjelasan statistik', array_merge($a['explain']['variable'] ?? [], $a['explain']['statsOverview'] ?? []));
+        }
+
+        // Interpretasi grafik
+        $chartExplain = [
+            'Histogram' => $a['explain']['histogram'] ?? [],
+            'Bar chart' => $a['explain']['bar'] ?? [],
+            'Pie chart' => $a['explain']['pie'] ?? [],
+            'Scatter plot' => $a['explain']['scatter'] ?? [],
+        ];
+        foreach ($chartExplain as $chartName => $sections) {
+            $this->wordExplanation($word, 'Cara membaca '.$chartName, $sections);
         }
 
         // Frekuensi
@@ -243,6 +287,8 @@ class AnalysisController extends Controller implements HasMiddleware
             if ($result['notes'] !== []) {
                 $word->bullets($result['notes']);
             }
+
+            $this->wordExplanation($word, 'Penjelasan hasil: mengapa hasilnya begini?', $result['explanation'] ?? []);
         }
 
         // Data
@@ -259,6 +305,29 @@ class AnalysisController extends Controller implements HasMiddleware
         }
 
         return $word;
+    }
+
+    /**
+     * Menulis penjelasan (judul bagian + paragraf + poin) ke laporan Word. Tidak menulis apa pun bila kosong.
+     *
+     * @param  array<int, array<string, mixed>>  $sections
+     */
+    private function wordExplanation(WordReportBuilder $word, string $heading, array $sections): void
+    {
+        if ($sections === []) {
+            return;
+        }
+
+        $word->heading($heading, 2);
+        foreach ($sections as $section) {
+            $word->text($section['title'], bold: true);
+            foreach ($section['paragraphs'] as $paragraph) {
+                $word->text($paragraph);
+            }
+            if (! empty($section['items'])) {
+                $word->bullets($section['items']);
+            }
+        }
     }
 
     // -------------------------------------------------------------------- Excel
@@ -323,6 +392,17 @@ class AnalysisController extends Controller implements HasMiddleware
         }
         $sheet->getColumnDimension('A')->setWidth(32);
 
+        // Penjelasan bagian non-uji (ringkasan, statistik, grafik)
+        $this->writeExplanationSheet($book, [
+            'Ringkasan data' => $a['explain']['summary'] ?? [],
+            'Statistik variabel' => $a['explain']['variable'] ?? [],
+            'Statistik semua variabel' => $a['explain']['statsOverview'] ?? [],
+            'Histogram' => $a['explain']['histogram'] ?? [],
+            'Bar chart' => $a['explain']['bar'] ?? [],
+            'Pie chart' => $a['explain']['pie'] ?? [],
+            'Scatter plot' => $a['explain']['scatter'] ?? [],
+        ]);
+
         // 4. Compare Means, 5. Correlate, dan 6. Loglinear (hanya bila pengguna sudah menjalankan satu uji)
         $this->writeResultSheet($book, 'Compare Means', $a['compareMeans']['result'] ?? null);
         $this->writeResultSheet($book, 'Correlate', $a['correlate']['result'] ?? null);
@@ -351,6 +431,34 @@ class AnalysisController extends Controller implements HasMiddleware
     }
 
     /**
+     * Sheet "Penjelasan": penjelasan ringkasan, statistik, dan grafik. Tidak dibuat bila semuanya kosong.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $groups
+     */
+    private function writeExplanationSheet(Spreadsheet $book, array $groups): void
+    {
+        $groups = array_filter($groups, fn ($sections) => $sections !== []);
+        if ($groups === []) {
+            return;
+        }
+
+        $sheet = $book->createSheet()->setTitle('Penjelasan');
+        $row = 0;
+        foreach ($groups as $groupTitle => $sections) {
+            $this->writeRow($sheet, ++$row, [$groupTitle]);
+            $sheet->getStyle('A'.$row)->getFont()->setBold(true)->setSize(12);
+            foreach ($sections as $section) {
+                $text = implode(' ', $section['paragraphs']).(! empty($section['items']) ? ' '.implode('; ', $section['items']).'.' : '');
+                $this->writeRow($sheet, ++$row, [$section['title'], $text]);
+                $sheet->getStyle('B'.$row)->getAlignment()->setWrapText(true);
+            }
+            $row++;
+        }
+        $sheet->getColumnDimension('A')->setWidth(36);
+        $sheet->getColumnDimension('B')->setWidth(120);
+    }
+
+    /**
      * Menulis satu hasil uji (judul, kesimpulan, catatan, lalu semua tabel) ke sheet baru.
      * Tidak melakukan apa pun bila pengguna belum menjalankan uji.
      *
@@ -369,6 +477,9 @@ class AnalysisController extends Controller implements HasMiddleware
         $this->writeRow($sheet, ++$row, ['Kesimpulan', $result['conclusion']]);
         foreach ($result['notes'] as $note) {
             $this->writeRow($sheet, ++$row, ['Catatan', $note]);
+        }
+        foreach ($result['explanation'] ?? [] as $section) {
+            $this->writeRow($sheet, ++$row, ['Penjelasan: '.$section['title'], implode(' ', $section['paragraphs']).(! empty($section['items']) ? ' '.implode('; ', $section['items']).'.' : '')]);
         }
         $row += 2;
         foreach ($result['tables'] as $table) {

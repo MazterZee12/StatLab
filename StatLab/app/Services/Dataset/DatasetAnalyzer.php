@@ -74,6 +74,7 @@ final class DatasetAnalyzer
             'totalCount' => count($allRows),
             'filteredCount' => count($rows),
             'missingCells' => $this->countMissing($rows),
+            'missingByColumn' => $this->missingByColumn($columns, $rows),
             'numericColumns' => $numericColumns,
             'categoricalColumns' => $categoricalColumns,
             'stats' => $stats,
@@ -160,6 +161,31 @@ final class DatasetAnalyzer
         }
 
         return $missing;
+    }
+
+    /**
+     * Jumlah sel kosong per kolom (hanya yang > 0), terurut dari terbanyak.
+     *
+     * @return array<string, int>
+     */
+    private function missingByColumn(Collection $columns, array $rows): array
+    {
+        $result = [];
+        foreach ($columns as $column) {
+            $index = $column->position - 1;
+            $count = 0;
+            foreach ($rows as $row) {
+                if (ColumnProfiler::isMissing($row[$index] ?? null)) {
+                    $count++;
+                }
+            }
+            if ($count > 0) {
+                $result[$column->column_name] = $count;
+            }
+        }
+        arsort($result);
+
+        return $result;
     }
 
     /** @return array{x: string, y: string, n: int, r: ?float, sampled: bool, points: array<int, array{x: float, y: float}>} */

@@ -43,7 +43,10 @@ final class CorrelateAnalyzer
     /** Kendall membandingkan semua pasangan baris (O(n²)); di atas batas ini pakai Spearman. */
     private const KENDALL_MAX_N = 1000;
 
-    public function __construct(private readonly CorrelateCalculator $calc) {}
+    public function __construct(
+        private readonly CorrelateCalculator $calc,
+        private readonly ResultExplainer $explain = new ResultExplainer,
+    ) {}
 
     /**
      * @param  Collection<int, \App\Models\DatasetColumn>  $columns
@@ -210,6 +213,7 @@ final class CorrelateAnalyzer
         $withCi = $method === 'pearson';
 
         $summaryRows = [];
+        $pairInfo = [];
         $significant = [];
         $undefined = 0;
         $alpha = 1 - $conf / 100;
@@ -223,6 +227,7 @@ final class CorrelateAnalyzer
                     $row[] = $res['ci'][1] ?? null;
                 }
                 $summaryRows[] = $row;
+                $pairInfo[] = ['a' => $names[$i], 'b' => $names[$j], 'n' => $pair['n'], 'r' => $res['r'] ?? null, 'p' => $res['p'] ?? null];
 
                 if ($res === null) {
                     $undefined++;
@@ -272,7 +277,7 @@ final class CorrelateAnalyzer
             $notes[] = "{$undefined} pasangan tidak dapat dihitung karena datanya kurang dari 3 pasangan atau salah satu variabel konstan.";
         }
 
-        return $this->result('bivariate', $tables, $this->bivariateConclusion($significant, $m, $conf, $undefined), $notes);
+        return $this->result('bivariate', $tables, $this->bivariateConclusion($significant, $m, $conf, $undefined), $notes, $this->explain->bivariate($pairInfo, $method, $conf));
     }
 
     /** @param  array<int, array{a: string, b: string, r: float, p: float}>  $significant */
@@ -402,7 +407,13 @@ final class CorrelateAnalyzer
             'Bila korelasi turun drastis (atau menjadi tidak signifikan) setelah kontrol, sebagian besar hubungan awal kemungkinan dijelaskan oleh variabel kontrol. Uji mengasumsikan hubungan linear dan data kira-kira normal.',
         ];
 
-        return $this->result('partial', $tables, $conclusion, $notes);
+        $zeroP = $this->pFromR((float) $zero, $n - 2);
+        $explanation = $this->explain->partial(
+            $x->column_name, $y->column_name, array_map(fn ($c) => $c->column_name, $controls),
+            (float) $zero, $zeroP, $r, $n, $conf,
+        );
+
+        return $this->result('partial', $tables, $conclusion, $notes, $explanation);
     }
 
     // ------------------------------------------------------------------ Distance
@@ -444,6 +455,14 @@ final class CorrelateAnalyzer
         }
 
         $vectors = array_column($cases, 'vector');
+
+        // Rentang tiap variabel (sebelum standardisasi) untuk mendeteksi variabel yang mendominasi jarak.
+        $ranges = [];
+        foreach ($vars as $vi => $unused) {
+            $col = array_column($vectors, $vi);
+            $ranges[] = $col === [] ? 0.0 : (float) (max($col) - min($col));
+        }
+
         if ($sel['di_std']) {
             $vectors = $this->calc->standardize($vectors); // rata-rata dan simpangan baku dari semua kasus lengkap
         }
@@ -530,7 +549,16 @@ final class CorrelateAnalyzer
             $notes[] = 'Kasus diberi label nomor baris (setelah filter).';
         }
 
-        return $this->result('distance', $tables, $conclusion, $notes);
+        $pairInfo = fn (?array $pair) => $pair === null ? null : [
+            'a' => $labels[$pair['i']], 'b' => $labels[$pair['j']], 'v' => (float) $pair['v'],
+            'va' => $vectors[$pair['i']], 'vb' => $vectors[$pair['j']],
+        ];
+        $explanation = $this->explain->distance(
+            $title, $similarity, (bool) $sel['di_std'], array_map(fn ($c) => $c->column_name, $vars),
+            $valid, $shown, count($rows), $pairInfo($best), $pairInfo($worst), $count > 0 ? $sum / $count : null, $ranges,
+        );
+
+        return $this->result('distance', $tables, $conclusion, $notes, $explanation);
     }
 
     /**
@@ -659,7 +687,7 @@ final class CorrelateAnalyzer
     }
 
     /** @param  array<int, array<string, mixed>>  $tables */
-    private function result(string $test, array $tables, string $conclusion, array $notes): array
+    private function result(string $test, array $tables, string $conclusion, array $notes, array $explanation = []): array
     {
         return [
             'test' => $test,
@@ -667,6 +695,7 @@ final class CorrelateAnalyzer
             'tables' => $tables,
             'conclusion' => $conclusion,
             'notes' => $notes,
+            'explanation' => $explanation,
         ];
     }
 

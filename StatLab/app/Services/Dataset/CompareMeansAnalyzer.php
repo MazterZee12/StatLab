@@ -33,7 +33,10 @@ final class CompareMeansAnalyzer
 
     private const GROUP_MAX = 20;
 
-    public function __construct(private readonly CompareMeansCalculator $calc) {}
+    public function __construct(
+        private readonly CompareMeansCalculator $calc,
+        private readonly ResultExplainer $explain = new ResultExplainer,
+    ) {}
 
     /**
      * @param  Collection<int, \App\Models\DatasetColumn>  $columns
@@ -236,7 +239,7 @@ final class CompareMeansAnalyzer
         ), [
             "H0: rata-rata populasi {$column->column_name} = {$mu0}. H1: rata-rata ≠ {$mu0} (dua sisi).",
             'Uji mengasumsikan data berdistribusi kira-kira normal; pada sampel kecil periksa histogramnya.',
-        ]);
+        ], $this->explain->oneSample($column->column_name, $mu, $r, $conf));
     }
 
     private function runIndependent(array $rows, Collection $columns, Collection $numeric, array $groupable, array $sel, int $conf): array
@@ -307,7 +310,7 @@ final class CompareMeansAnalyzer
             $lev === null
                 ? 'Uji Levene tidak dapat dihitung; baris "varians sama" dipakai sebagai acuan.'
                 : 'Baris yang dipakai ditentukan oleh uji Levene: bila Sig. Levene < '.$this->alphaText($conf).', pakai "Equal variances not assumed"; bila tidak, pakai "Equal variances assumed".',
-        ]);
+        ], $this->explain->independent($dep->column_name, $group['column']->column_name, $g1, $g2, $r, $conf, $useWelch));
     }
 
     private function runPaired(array $rows, Collection $numeric, array $sel, int $conf): array
@@ -367,7 +370,7 @@ final class CompareMeansAnalyzer
             "H0: rata-rata selisih ({$pair}) = 0. H1: rata-rata selisih ≠ 0 (dua sisi).",
             'Hanya baris dengan kedua nilai terisi yang dihitung ('.number_format(count($xa)).' dari '.number_format(count($rows)).' baris).',
             'Uji mengasumsikan selisih pasangan berdistribusi kira-kira normal.',
-        ]);
+        ], $this->explain->paired($a->column_name, $b->column_name, $r, $conf));
     }
 
     private function runAnova(array $rows, Collection $columns, Collection $numeric, array $groupable, array $sel, int $conf): array
@@ -461,7 +464,7 @@ final class CompareMeansAnalyzer
             $conclusion .= ' Lihat tabel Multiple Comparisons untuk mengetahui pasangan kelompok yang berbeda.';
         }
 
-        return $this->result('anova', $tables, $conclusion, $notes);
+        return $this->result('anova', $tables, $conclusion, $notes, $this->explain->anova($dep->column_name, $group['column']->column_name, $r, $conf));
     }
 
     // ------------------------------------------------------------------ Bantu
@@ -526,7 +529,7 @@ final class CompareMeansAnalyzer
     }
 
     /** @param  array<int, array<string, mixed>>  $tables */
-    private function result(string $test, array $tables, string $conclusion, array $notes): array
+    private function result(string $test, array $tables, string $conclusion, array $notes, array $explanation = []): array
     {
         return [
             'test' => $test,
@@ -534,6 +537,7 @@ final class CompareMeansAnalyzer
             'tables' => $tables,
             'conclusion' => $conclusion,
             'notes' => $notes,
+            'explanation' => $explanation,
         ];
     }
 

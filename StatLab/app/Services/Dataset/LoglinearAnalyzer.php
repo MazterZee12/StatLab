@@ -50,7 +50,10 @@ final class LoglinearAnalyzer
 
     private const MAX_STEPS = 10;
 
-    public function __construct(private readonly LoglinearCalculator $calc) {}
+    public function __construct(
+        private readonly LoglinearCalculator $calc,
+        private readonly ResultExplainer $explain = new ResultExplainer,
+    ) {}
 
     /**
      * @param  Collection<int, \App\Models\DatasetColumn>  $columns
@@ -216,7 +219,13 @@ final class LoglinearAnalyzer
         }
         $notes = array_merge($notes, $this->casesNote($prep));
 
-        return $this->result('general', $tables, $conclusion, $notes);
+        $explanation = $this->explain->loglinearGeneral(
+            $this->modelText($classes, $names), $saturated, $names, (float) $fit['g2'], (float) $fit['x2'], (int) $fit['df'],
+            LoglinearCalculator::chiSquareUpperP($fit['g2'], $fit['df']), (int) $fit['params'], $prep['cells'], $prep['valid'],
+            count(array_filter($prep['counts'], fn ($c) => $c === 0)), $saturated ? $this->significantParameters($prep, $fit, $alpha) : [], $conf,
+        );
+
+        return $this->result('general', $tables, $conclusion, $notes, $explanation);
     }
 
     /** @return array{0: array<int, array<int, int>>, 1: string, 2: bool} */
@@ -316,7 +325,14 @@ final class LoglinearAnalyzer
         }
         $notes = array_merge($notes, $this->casesNote($prep));
 
-        return $this->result('logit', $tables, $conclusion, $notes);
+        $explanation = $this->explain->loglinearLogit(
+            $depName, array_map(fn ($c) => $c->column_name, $inds), $label, (float) $fit['g2'], (int) $fit['df'],
+            LoglinearCalculator::chiSquareUpperP($fit['g2'], $fit['df']),
+            array_map(fn ($t) => ['effect' => $this->className($t['class'], $names), 'dg2' => (float) $t['dg2'], 'p' => $t['p']], $tests),
+            (string) $sel['lg_model'], $prep['valid'], $prep['cells'], $conf,
+        );
+
+        return $this->result('logit', $tables, $conclusion, $notes, $explanation);
     }
 
     // ------------------------------------------------------------------ Model Selection
@@ -474,7 +490,16 @@ final class LoglinearAnalyzer
         }
         $notes = array_merge($notes, $this->casesNote($prep));
 
-        return $this->result('selection', $tables, $conclusion, $notes);
+        $kwayInfo = [];
+        foreach ($kwayRows as $kr) {
+            $kwayInfo[] = ['k' => (int) $kr[0], 'p' => $kr[3]];
+        }
+        $explanation = $this->explain->loglinearSelection(
+            $names, $removed, $finalText, $finalP, (float) $final['g2'], (int) $final['df'], $kwayInfo,
+            $step, $stopReason === 'batas', $prep['valid'], $prep['cells'], $conf,
+        );
+
+        return $this->result('selection', $tables, $conclusion, $notes, $explanation);
     }
 
     // ------------------------------------------------------------------ Penghapusan efek (Partial Association)
@@ -958,7 +983,7 @@ final class LoglinearAnalyzer
     }
 
     /** @param  array<int, array<string, mixed>>  $tables */
-    private function result(string $test, array $tables, string $conclusion, array $notes): array
+    private function result(string $test, array $tables, string $conclusion, array $notes, array $explanation = []): array
     {
         return [
             'test' => $test,
@@ -966,6 +991,7 @@ final class LoglinearAnalyzer
             'tables' => $tables,
             'conclusion' => $conclusion,
             'notes' => $notes,
+            'explanation' => $explanation,
         ];
     }
 

@@ -141,7 +141,7 @@
         </div>
 
         {{-- ================================================ Kartu ringkasan --}}
-        <div class="row g-3 mb-5">
+        <div class="row g-3 mb-3">
             @foreach ([
                 ['Baris', number_format($filteredCount).($filtered ? ' / '.number_format($totalCount) : ''), $filtered ? 'dari total setelah filter' : 'seluruh data', 'bi-list-ol', 'primary'],
                 ['Variabel', number_format($dataset->total_columns), 'kolom pada dataset', 'bi-columns-gap', 'info'],
@@ -162,6 +162,8 @@
                 </div>
             @endforeach
         </div>
+
+        @include('datasets.partials.explanation', ['sections' => $explain['summary'] ?? [], 'heading' => 'Penjelasan ringkasan data', 'class' => 'mb-5'])
 
         <div class="section-head" id="sec-statistik">
             <span class="section-num">2</span>
@@ -206,8 +208,12 @@
             </div>
         @endif
 
+        @if ($hasNumeric)
+            @include('datasets.partials.explanation', ['sections' => $explain['variable'] ?? [], 'heading' => 'Penjelasan statistik: '.$focusColumn->column_name, 'class' => 'mb-4'])
+        @endif
+
         {{-- ================================================= Tabel statistik --}}
-        <div class="card mb-5">
+        <div class="card mb-3">
             <div class="card-header py-3 fw-semibold">Statistik semua variabel numerik</div>
             @if ($stats === [])
                 <div class="empty-state py-4"><i class="bi bi-calculator"></i><p class="mt-2 mb-0">Belum ada variabel numerik.</p></div>
@@ -246,6 +252,8 @@
             @endif
         </div>
 
+        @include('datasets.partials.explanation', ['sections' => $explain['statsOverview'] ?? [], 'heading' => 'Penjelasan tabel statistik', 'class' => 'mb-5'])
+
         <div class="section-head" id="sec-grafik">
             <span class="section-num">3</span>
             <div>
@@ -266,6 +274,7 @@
                     <div class="card-body">
                         @if ($charts['histogram'] && $charts['histogram']['counts'])
                             <div class="chart-box"><canvas id="chart-hist"></canvas></div>
+                            @include('datasets.partials.explanation', ['sections' => $explain['histogram'] ?? [], 'heading' => 'Penjelasan histogram', 'class' => 'mt-3 mb-0'])
                         @else
                             <div class="empty-state py-4"><i class="bi bi-bar-chart"></i><p class="mt-2 mb-0">Butuh variabel numerik dengan data.</p></div>
                         @endif
@@ -290,6 +299,7 @@
                     <div class="card-body">
                         @if ($charts['category'] && $charts['category']['items'])
                             <div class="chart-box"><canvas id="chart-bar"></canvas></div>
+                            @include('datasets.partials.explanation', ['sections' => $explain['bar'] ?? [], 'heading' => 'Penjelasan bar chart', 'class' => 'mt-3 mb-0'])
                         @else
                             <div class="empty-state py-4"><i class="bi bi-bar-chart-steps"></i>
                                 <p class="mt-2 mb-0">Belum ada variabel kategorik.
@@ -308,6 +318,7 @@
                     <div class="card-body">
                         @if ($charts['category'] && $charts['category']['items'])
                             <div class="chart-box"><canvas id="chart-pie"></canvas></div>
+                            @include('datasets.partials.explanation', ['sections' => $explain['pie'] ?? [], 'heading' => 'Penjelasan pie chart', 'class' => 'mt-3 mb-0'])
                         @else
                             <div class="empty-state py-4"><i class="bi bi-pie-chart"></i><p class="mt-2 mb-0">Butuh variabel kategorik.</p></div>
                         @endif
@@ -344,6 +355,7 @@
                                 @if ($charts['scatter']['r'] !== null) &middot; korelasi Pearson r = <strong>{{ $fmt($charts['scatter']['r'], 3) }}</strong> @endif
                                 @if ($charts['scatter']['sampled']) &middot; titik ditampilkan sebagai sampel ({{ number_format(count($charts['scatter']['points'])) }}), r dihitung dari semua data @endif
                             </div>
+                            @include('datasets.partials.explanation', ['sections' => $explain['scatter'] ?? [], 'heading' => 'Penjelasan scatter plot', 'class' => 'mt-3 mb-0'])
                         @else
                             <div class="empty-state py-4"><i class="bi bi-graph-up"></i><p class="mt-2 mb-0">Butuh minimal dua variabel numerik.</p></div>
                         @endif

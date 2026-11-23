@@ -260,6 +260,7 @@
                                 <div class="alert alert-primary py-2 small mb-2">
                                     <i class="bi bi-lightbulb me-1"></i> <strong>Kesimpulan.</strong> {{ $res['conclusion'] }}
                                 </div>
+                                @include('datasets.partials.explanation', ['sections' => $res['explanation'] ?? [], 'heading' => 'Penjelasan hasil: mengapa hasilnya begini?'])
                                 <ul class="small text-secondary mb-0 ps-3">
                                     @foreach ($res['notes'] as $note)
                                         <li>{{ $note }}</li>
