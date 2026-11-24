@@ -82,11 +82,65 @@
 
         <form id="analysis-form" method="GET" action="{{ route('datasets.analysis', $dataset) }}"></form>
 
+        {{-- ====================================================== Menu (alur SPSS: Data > Analyze > Graphs > Output) --}}
+        <div class="analyze-bar card mb-4 no-print">
+            <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+                <span class="small text-secondary me-1"><i class="bi bi-diagram-3 me-1"></i> Alur analisis</span>
+
+                <div class="dropdown">
+                    <button class="btn btn-light border btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-database me-1"></i> Data</button>
+                    <ul class="dropdown-menu shadow-sm">
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#filter-body" data-open-filter><i class="bi bi-funnel me-2"></i> Select Cases… <span class="text-secondary small">(saring data)</span></button></li>
+                        @can('update', $dataset)
+                            <li><a class="dropdown-item" href="{{ route('datasets.data', $dataset) }}"><i class="bi bi-table me-2"></i> Data View</a></li>
+                            <li><a class="dropdown-item" href="{{ route('datasets.columns', $dataset) }}"><i class="bi bi-list-columns-reverse me-2"></i> Variable View</a></li>
+                        @endcan
+                    </ul>
+                </div>
+
+                <div class="dropdown">
+                    <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-calculator me-1"></i> Analyze</button>
+                    <ul class="dropdown-menu shadow-sm">
+                        <li><h6 class="dropdown-header">Descriptive Statistics</h6></li>
+                        <li><a class="dropdown-item" href="#sec-statistik" data-goto="sec-statistik"><i class="bi bi-list-ol me-2"></i> Descriptives…</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Compare Means</h6></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-one"><i class="bi bi-bullseye me-2"></i> One-Sample T Test…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-independent"><i class="bi bi-people me-2"></i> Independent-Samples T Test…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-paired"><i class="bi bi-arrow-left-right me-2"></i> Paired-Samples T Test…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-anova"><i class="bi bi-bar-chart-steps me-2"></i> One-Way ANOVA…</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Correlate</h6></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-co-bivariate"><i class="bi bi-graph-up-arrow me-2"></i> Bivariate…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-co-partial"><i class="bi bi-link-45deg me-2"></i> Partial…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-co-distance"><i class="bi bi-rulers me-2"></i> Distances…</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Loglinear</h6></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-general"><i class="bi bi-grid-3x3-gap me-2"></i> General…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-logit"><i class="bi bi-percent me-2"></i> Logit…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-selection"><i class="bi bi-funnel me-2"></i> Model Selection…</button></li>
+                    </ul>
+                </div>
+
+                <div class="dropdown">
+                    <button class="btn btn-light border btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-bar-chart me-1"></i> Graphs</button>
+                    <ul class="dropdown-menu shadow-sm">
+                        <li><a class="dropdown-item" href="#sec-grafik" data-goto="chart-hist-card"><i class="bi bi-bar-chart me-2"></i> Histogram…</a></li>
+                        <li><a class="dropdown-item" href="#sec-grafik" data-goto="chart-bar-card"><i class="bi bi-bar-chart-steps me-2"></i> Bar…</a></li>
+                        <li><a class="dropdown-item" href="#sec-grafik" data-goto="chart-pie-card"><i class="bi bi-pie-chart me-2"></i> Pie…</a></li>
+                        <li><a class="dropdown-item" href="#sec-grafik" data-goto="chart-scatter-card"><i class="bi bi-graph-up me-2"></i> Scatter/Dot…</a></li>
+                    </ul>
+                </div>
+
+                <a class="btn btn-light border btn-sm ms-auto" href="#sec-uji" data-goto="sec-uji"><i class="bi bi-card-text me-1"></i> Lihat Output</a>
+            </div>
+        </div>
+
         {{-- ====================================================== Filter --}}
         <div class="card mb-4 no-print">
             <button type="button" class="card-header filter-toggle d-flex justify-content-between align-items-center py-3 w-100 text-start border-0"
                     data-bs-toggle="collapse" data-bs-target="#filter-body" aria-expanded="{{ $filtered ? 'true' : 'false' }}" aria-controls="filter-body">
-                <span class="fw-semibold"><i class="bi bi-funnel me-1"></i> Saring data <span class="text-secondary fw-normal small">(opsional)</span></span>
+                <span class="fw-semibold"><i class="bi bi-funnel me-1"></i> Saring data <span class="text-secondary fw-normal small">(Select Cases, opsional)</span></span>
                 <span class="d-flex align-items-center gap-2">
                     @if ($filtered)
                         <span class="badge bg-soft-primary">{{ count($filterDescriptions) }} filter aktif</span>
@@ -266,7 +320,7 @@
         <div class="row g-3 mb-5">
             {{-- Histogram --}}
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card h-100" id="chart-hist-card">
                     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-baseline gap-1">
                         <span class="fw-semibold">Histogram{{ $charts['histogram'] ? ': '.$charts['histogram']['column'] : '' }}</span>
                         <span class="small text-secondary no-print">variabel dipilih di bagian Statistik</span>
@@ -284,7 +338,7 @@
 
             {{-- Bar chart --}}
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card h-100" id="chart-bar-card">
                     <div class="card-header py-3 d-flex justify-content-between align-items-center gap-2">
                         <span class="fw-semibold">Bar chart</span>
                         @if ($hasCategorical)
@@ -313,7 +367,7 @@
 
             {{-- Pie chart --}}
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card h-100" id="chart-pie-card">
                     <div class="card-header py-3 fw-semibold">Pie chart{{ $charts['category'] ? ': '.$charts['category']['column'] : '' }}</div>
                     <div class="card-body">
                         @if ($charts['category'] && $charts['category']['items'])
@@ -328,7 +382,7 @@
 
             {{-- Scatter plot --}}
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card h-100" id="chart-scatter-card">
                     <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <span class="fw-semibold">Scatter plot</span>
                         @if ($numericColumns->count() >= 2)
@@ -367,19 +421,29 @@
         <div class="section-head" id="sec-uji">
             <span class="section-num">4</span>
             <div>
-                <h2 class="section-title">Uji statistik</h2>
-                <p class="section-hint">Pilih satu uji, atur variabelnya, lalu tekan Jalankan. Hasilnya muncul di kartu yang sama, tanpa memuat ulang halaman.</p>
+                <h2 class="section-title">Output uji statistik</h2>
+                <p class="section-hint">Seperti di SPSS: pilih uji lewat menu <strong>Analyze</strong>, atur variabel di kotak dialog, tekan <strong>OK</strong>. Hasilnya muncul di sini, tanpa memuat ulang halaman.</p>
             </div>
         </div>
 
-        {{-- Compare Means --}}
-        @include('datasets.partials.compare-means', ['cm' => $compareMeans])
+        @php
+            $hasOutput = ($compareMeans['error'] || $compareMeans['result'])
+                || ($correlate['error'] || $correlate['result'])
+                || ($loglinear['error'] || $loglinear['result']);
+        @endphp
 
-        {{-- ================================================== Correlate --}}
-        @include('datasets.partials.correlate', ['co' => $correlate])
+        @unless ($hasOutput)
+            <div class="card mb-4 no-print">
+                <div class="card-body empty-state py-4 text-center">
+                    <i class="bi bi-calculator fs-2"></i>
+                    <p class="mt-2 mb-0">Belum ada uji yang dijalankan. Buka menu <strong>Analyze</strong> di bagian atas, pilih uji, lalu tekan OK.</p>
+                </div>
+            </div>
+        @endunless
 
-        {{-- ================================================== Loglinear --}}
-        @include('datasets.partials.loglinear', ['lo' => $loglinear])
+        @include('datasets.partials.compare-means', ['cm' => $compareMeans, 'part' => 'output'])
+        @include('datasets.partials.correlate', ['co' => $correlate, 'part' => 'output'])
+        @include('datasets.partials.loglinear', ['lo' => $loglinear, 'part' => 'output'])
 
         <div class="section-head" id="sec-data">
             <span class="section-num">5</span>
@@ -459,6 +523,10 @@
                 @endif
             </div>
         </div>
+        {{-- Kotak dialog uji (dibuka dari menu Analyze) --}}
+        @include('datasets.partials.compare-means', ['cm' => $compareMeans, 'part' => 'dialogs'])
+        @include('datasets.partials.correlate', ['co' => $correlate, 'part' => 'dialogs'])
+        @include('datasets.partials.loglinear', ['lo' => $loglinear, 'part' => 'dialogs'])
         </div>{{-- /#analysis-root --}}
     @endif
 @endsection
@@ -477,6 +545,9 @@
     .section-title { font-size: 1.15rem; font-weight: 600; margin: 0; line-height: 1.3; }
     .section-hint { margin: .1rem 0 0; font-size: .85rem; color: var(--bs-secondary-color); }
 
+    .analyze-bar { position: sticky; top: .5rem; z-index: 1020; }
+    .analyze-bar .dropdown-menu { max-height: 70vh; overflow: auto; }
+    .modal .form-select, .modal .form-control { min-width: 0; }
     .filter-toggle { background: transparent; cursor: pointer; }
     .filter-toggle .filter-chevron { transition: transform .2s ease; }
     .filter-toggle[aria-expanded="true"] .filter-chevron { transform: rotate(180deg); }
@@ -493,7 +564,7 @@
     }
 
     @media print {
-        .sidebar, .navbar, .offcanvas, .no-print { display: none !important; }
+        .sidebar, .navbar, .offcanvas, .modal, .no-print { display: none !important; }
         .print-only { display: block; }
         span.print-only { display: inline; }
         main { padding: 0 !important; }
@@ -620,16 +691,6 @@
                 fill(document.getElementById('cm_ind_g2'), values, 1);
             });
         }
-
-        // Enter pada kolom nilai uji = klik tombol Jalankan uji tersebut (bukan tombol filter).
-        const mu = document.getElementById('cm_one_mu');
-        if (mu) {
-            mu.addEventListener('keydown', (e) => {
-                if (e.key !== 'Enter') return;
-                e.preventDefault();
-                document.querySelector('[data-run-btn="one"]')?.click();
-            });
-        }
     }
 
     // ------------------------------------------------------------ Correlate
@@ -751,6 +812,15 @@
         }
     }
 
+    // Dialog (modal) ikut terganti bersama isi dasbor, jadi tutup dan bersihkan lapisan gelapnya lebih dulu.
+    function closeModals() {
+        document.querySelectorAll('.modal').forEach((m) => { window.bootstrap?.Modal.getInstance(m)?.dispose(); });
+        document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+    }
+
     async function load(url, { submitter = null, scrollTo = null, runName = null } = {}) {
         if (busy) return;
         setBusy(true, submitter);
@@ -764,6 +834,7 @@
             const fresh = doc.getElementById('analysis-root');
             if (!fresh) throw new Error('Tampilan tidak dikenali');
 
+            closeModals();
             const old = document.getElementById('analysis-root');
             old.querySelectorAll('canvas').forEach((c) => window.Chart && Chart.getChart(c)?.destroy());
             old.replaceWith(document.importNode(fresh, true));
@@ -821,6 +892,48 @@
         const url = new URL(link.href, window.location.href);
         url.hash = '';
         load(url, { scrollTo: link.dataset.scrollTo || null });
+    });
+
+    // ------------------------------------------------------------ Perilaku dialog ala SPSS
+    // Options…: pilihan tingkat kepercayaan di tiap dialog hanya cermin dari satu input tersembunyi per kelompok uji.
+    document.addEventListener('change', (e) => {
+        const mirror = e.target.closest?.('[data-conf-mirror]');
+        if (!mirror) return;
+        const family = mirror.dataset.confMirror;
+        const hidden = document.getElementById(family + '-conf');
+        if (hidden) hidden.value = mirror.value;
+        document.querySelectorAll(`[data-conf-mirror="${family}"]`).forEach((s) => { s.value = mirror.value; });
+    });
+
+    // Reset: kosongkan pilihan di dialog itu (kotak centang dilepas, pilihan kembali ke yang pertama).
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-dlg-reset]');
+        if (!btn) return;
+        const modal = btn.closest('.modal');
+        modal.querySelectorAll('input:not([type="hidden"]), select').forEach((c) => {
+            if (c.type === 'checkbox') c.checked = false;
+            else if (c.tagName === 'SELECT' && !c.hasAttribute('data-conf-mirror')) c.selectedIndex = 0;
+            else if (c.type === 'text') c.value = c.dataset.reset ?? '';
+            else return;
+            c.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+
+    // Enter pada kolom isian dialog = tekan OK dialog itu (bukan tombol lain di form).
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !e.target.matches?.('.modal input[type="text"]')) return;
+        e.preventDefault();
+        const ok = e.target.closest('.modal').querySelector('.modal-footer .btn-primary');
+        if (ok && !ok.disabled) ok.click();
+    });
+
+    // Menu Analyze / Graphs: lompat ke bagian halaman.
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-goto]');
+        if (!link) return;
+        e.preventDefault();
+        const target = document.getElementById(link.dataset.goto);
+        if (target) smoothTo(window.scrollY + target.getBoundingClientRect().top - 80);
     });
 
     init();
