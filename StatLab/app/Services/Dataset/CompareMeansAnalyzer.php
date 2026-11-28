@@ -8,18 +8,20 @@ use Illuminate\Support\Collection;
  * Menyusun menu "Compare Means" di dashboard analisis dari kolom + baris (yang sudah terfilter) + query string.
  *
  * Parameter query (semua berawalan cm_):
- *   cm_run / cm_prev        uji yang dijalankan: one | independent | paired | anova (cm_run = tombol yang baru ditekan)
+ *   cm_run / cm_prev        uji yang dijalankan: means | one | independent | paired | anova (cm_run = tombol yang baru ditekan)
  *   cm_conf                 tingkat kepercayaan: 90 | 95 | 99
  *   cm_one_var, cm_one_mu
  *   cm_ind_var, cm_ind_group, cm_ind_g1, cm_ind_g2
  *   cm_pair_a, cm_pair_b
  *   cm_anova_var, cm_anova_group
+ *   cm_means_dep[], cm_means_ind[], cm_means_l2, cm_means_stats[], cm_means_anova, cm_means_lin
  *
  * Hasil berupa daftar tabel generik (judul, header, baris) sehingga view dan ekspor Excel memakai data yang sama.
  */
 final class CompareMeansAnalyzer
 {
     public const TESTS = [
+        'means' => 'Means',
         'one' => 'One-Sample T Test',
         'independent' => 'Independent-Samples T Test',
         'paired' => 'Paired-Samples T Test',
@@ -27,6 +29,41 @@ final class CompareMeansAnalyzer
     ];
 
     public const CONFIDENCE_LEVELS = [90, 95, 99];
+
+    /** Cell Statistics di dialog Means (urutan sama seperti kolom di tabel Report). */
+    public const MEANS_STATS = [
+        'mean' => 'Mean',
+        'n' => 'N',
+        'sd' => 'Std. Deviation',
+        'median' => 'Median',
+        'gmedian' => 'Grouped Median',
+        'se' => 'Std. Error of Mean',
+        'sum' => 'Sum',
+        'min' => 'Minimum',
+        'max' => 'Maximum',
+        'range' => 'Range',
+        'first' => 'First',
+        'last' => 'Last',
+        'var' => 'Variance',
+        'kurt' => 'Kurtosis',
+        'sekurt' => 'Std. Error of Kurtosis',
+        'skew' => 'Skewness',
+        'seskew' => 'Std. Error of Skewness',
+        'psum' => '% of Total Sum',
+        'pn' => '% of Total N',
+        'psumin' => '% of Sum in',
+        'pnin' => '% of N in',
+        'gmean' => 'Geometric Mean',
+        'hmean' => 'Harmonic Mean',
+    ];
+
+    /** Pilihan bawaan SPSS: Mean, Number of Cases, Standard Deviation. */
+    public const MEANS_DEFAULT_STATS = ['mean', 'n', 'sd'];
+
+    /** Batas jumlah kategori variabel independen di Means dan jumlah tabel sekali jalan. */
+    private const MEANS_MAX_CATEGORIES = 30;
+
+    private const MEANS_MAX_TABLES = 24;
 
     /** Variabel pengelompok: jumlah kategori yang masuk akal untuk dibandingkan. */
     private const GROUP_MIN = 2;
@@ -51,11 +88,12 @@ final class CompareMeansAnalyzer
             ->values();
 
         $groupable = $this->groupableColumns($columns, $rows);
+        $factors = $this->groupableColumns($columns, $rows, self::MEANS_MAX_CATEGORIES, self::MEANS_MAX_CATEGORIES, true);
 
         $conf = (int) ($query['cm_conf'] ?? 95);
         $conf = in_array($conf, self::CONFIDENCE_LEVELS, true) ? $conf : 95;
 
-        $selected = $this->selection($query, $numeric, $groupable);
+        $selected = $this->selection($query, $numeric, $groupable, $factors);
 
         $run = (string) ($query['cm_run'] ?? $query['cm_prev'] ?? '');
         $run = array_key_exists($run, self::TESTS) ? $run : null;
@@ -65,6 +103,7 @@ final class CompareMeansAnalyzer
         if ($run !== null) {
             try {
                 $result = match ($run) {
+                    'means' => $this->runMeans($rows, $columns, $numeric, $factors, $selected, $conf),
                     'one' => $this->runOneSample($rows, $numeric, $selected, $conf),
                     'independent' => $this->runIndependent($rows, $columns, $numeric, $groupable, $selected, $conf),
                     'paired' => $this->runPaired($rows, $numeric, $selected, $conf),
@@ -77,12 +116,14 @@ final class CompareMeansAnalyzer
 
         return [
             'tests' => self::TESTS,
-            'tab' => $run ?? 'one',
+            'tab' => $run ?? 'means',
             'ran' => $run,
             'conf' => $conf,
             'confLevels' => self::CONFIDENCE_LEVELS,
             'numeric' => $numeric,
             'groupable' => $groupable,
+            'factors' => $factors,
+            'meansStats' => self::MEANS_STATS,
             'selected' => $selected,
             'result' => $result,
             'error' => $error,
@@ -97,7 +138,7 @@ final class CompareMeansAnalyzer
      *
      * @return array<int, array{id: int, name: string, values: array<int, array{value: string, count: int}>}>
      */
-    private function groupableColumns(Collection $columns, array $rows): array
+    private function groupableColumns(Collection $columns, array $rows, int $maxCategories = self::GROUP_MAX, int $maxNumericUnique = 10, bool $byValue = false): array
     {
         $result = [];
         foreach ($columns as $column) {
@@ -115,17 +156,20 @@ final class CompareMeansAnalyzer
                 }
             }
 
-            if (count($counts) < self::GROUP_MIN || count($counts) > self::GROUP_MAX) {
+            if (count($counts) < self::GROUP_MIN || count($counts) > $maxCategories) {
                 continue;
             }
 
             // Kolom numerik dengan banyak nilai unik (mis. IPK, jam belajar) bukan pengelompok yang berguna.
-            if ($column->assigned_type === 'numeric' && count($counts) > 10) {
+            if ($column->assigned_type === 'numeric' && count($counts) > $maxNumericUnique) {
                 continue;
             }
 
             if ($column->assigned_type === 'numeric') {
                 uksort($counts, fn ($a, $b) => (float) $a <=> (float) $b);
+            } elseif ($byValue) {
+                // Means (SPSS) mengurutkan kategori menurut nilainya, bukan menurut jumlah.
+                uksort($counts, fn ($a, $b) => strcmp((string) $a, (string) $b));
             } else {
                 arsort($counts);
             }
@@ -135,7 +179,12 @@ final class CompareMeansAnalyzer
                 $values[] = ['value' => (string) $value, 'count' => $count];
             }
 
-            $result[$column->id] = ['id' => $column->id, 'name' => $column->column_name, 'values' => $values];
+            $result[$column->id] = [
+                'id' => $column->id,
+                'name' => $column->column_name,
+                'numeric' => $column->assigned_type === 'numeric',
+                'values' => $values,
+            ];
         }
 
         return $result;
@@ -159,7 +208,7 @@ final class CompareMeansAnalyzer
     /**
      * @return array<string, mixed>
      */
-    private function selection(array $query, Collection $numeric, array $groupable): array
+    private function selection(array $query, Collection $numeric, array $groupable, array $factors = []): array
     {
         $preferred = $numeric->reject(fn ($c) => ColumnProfiler::looksLikeIdentifierName($c->column_name))->values();
         $pool = $preferred->isNotEmpty() ? $preferred : $numeric;
@@ -186,6 +235,24 @@ final class CompareMeansAnalyzer
 
         $indGroup = $groupId('cm_ind_group');
 
+        // Means: daftar variabel (kotak centang). Bila belum pernah dijalankan, pilihan awal = variabel pertama.
+        $ranMeans = (string) ($query['cm_run'] ?? $query['cm_prev'] ?? '') === 'means';
+        $ids = fn (string $key) => array_values(array_unique(array_map('intval', array_filter(
+            (array) ($query[$key] ?? []), 'is_scalar'
+        ))));
+        $meansDep = array_values(array_filter($ids('cm_means_dep'), fn ($id) => $numeric->contains('id', $id)));
+        $meansInd = array_values(array_filter($ids('cm_means_ind'), fn ($id) => isset($factors[$id])));
+        if (! $ranMeans) {
+            $meansDep = $meansDep ?: array_filter([$pool->first()?->id]);
+            $meansInd = $meansInd ?: array_filter([array_key_first($factors)]);
+        }
+        $l2 = (int) ($query['cm_means_l2'] ?? 0);
+        $statKeys = array_values(array_filter(
+            (array) ($query['cm_means_stats'] ?? []),
+            fn ($k) => is_string($k) && array_key_exists($k, self::MEANS_STATS)
+        ));
+        $statKeys = array_values(array_filter(array_keys(self::MEANS_STATS), fn ($k) => in_array($k, $statKeys, true)));
+
         return [
             'one_var' => $numId('cm_one_var', 0),
             'one_mu' => isset($query['cm_one_mu']) && is_scalar($query['cm_one_mu']) ? trim((string) $query['cm_one_mu']) : '0',
@@ -197,10 +264,299 @@ final class CompareMeansAnalyzer
             'pair_b' => $numId('cm_pair_b', 1),
             'anova_var' => $numId('cm_anova_var', 0),
             'anova_group' => $groupId('cm_anova_group'),
+            'means_dep' => array_values($meansDep),
+            'means_ind' => array_values($meansInd),
+            'means_l2' => isset($factors[$l2]) ? $l2 : null,
+            'means_stats' => $statKeys !== [] ? $statKeys : self::MEANS_DEFAULT_STATS,
+            'means_anova' => ! empty($query['cm_means_anova']),
+            'means_lin' => ! empty($query['cm_means_anova']) && ! empty($query['cm_means_lin']),
         ];
     }
 
     // ------------------------------------------------------------------ Uji
+
+    /**
+     * Analyze > Compare Means > Means (SPSS 22): ringkasan statistik variabel dependen pada tiap kategori variabel
+     * independen (Layer 1, opsional Layer 2), beserta ANOVA/Eta dan uji linearitas untuk lapisan pertama.
+     * Baris yang kosong pada salah satu variabel dalam sebuah tabel dikeluarkan dari tabel itu (Case Processing Summary).
+     *
+     * @param  array<int, array<string, mixed>>  $factors
+     */
+    private function runMeans(array $rows, Collection $columns, Collection $numeric, array $factors, array $sel, int $conf): array
+    {
+        $deps = $numeric->filter(fn ($c) => in_array($c->id, $sel['means_dep'], true))->values();
+        if ($deps->isEmpty()) {
+            throw new CompareMeansInputException('Pilih minimal satu variabel numerik pada Dependent List.');
+        }
+        if ($factors === []) {
+            throw new CompareMeansInputException('Belum ada variabel independen: dibutuhkan variabel kategorik (atau angka dengan sedikit nilai, mis. angkatan) yang memiliki 2–'.self::MEANS_MAX_CATEGORIES.' kategori.');
+        }
+        $inds = array_values(array_filter($sel['means_ind'], fn ($id) => isset($factors[$id])));
+        if ($inds === []) {
+            throw new CompareMeansInputException('Pilih minimal satu variabel pada Independent List (Layer 1).');
+        }
+
+        $l2Id = $sel['means_l2'];
+        $statKeys = $sel['means_stats'] !== [] ? $sel['means_stats'] : self::MEANS_DEFAULT_STATS;
+        $wantAnova = (bool) $sel['means_anova'];
+        $wantLin = $wantAnova && (bool) $sel['means_lin'];
+
+        $combos = [];
+        foreach ($deps as $dep) {
+            foreach ($inds as $indId) {
+                if ($indId === $dep->id || $l2Id === $dep->id || $l2Id === $indId) {
+                    continue; // variabel yang sama tidak dipakai dua kali dalam satu tabel
+                }
+                $combos[] = [$dep, $indId];
+            }
+        }
+        if ($combos === []) {
+            throw new CompareMeansInputException('Variabel dependen, independen, dan lapisan kedua harus berbeda satu sama lain.');
+        }
+        if (count($combos) > self::MEANS_MAX_TABLES) {
+            throw new CompareMeansInputException('Terlalu banyak kombinasi ('.count($combos).' tabel). Kurangi variabel hingga paling banyak '.self::MEANS_MAX_TABLES.' kombinasi dependen × independen.');
+        }
+
+        $total = count($rows);
+        $alphaText = $this->alphaText($conf);
+        $alpha = 1 - $conf / 100;
+        $statHeaders = fn (string $outer) => array_map(
+            fn ($k) => in_array($k, ['psumin', 'pnin'], true) ? self::MEANS_STATS[$k].' '.$outer : self::MEANS_STATS[$k],
+            $statKeys
+        );
+
+        $summaryRows = [];
+        $reportTables = [];
+        $notes = [];
+        $pairs = [];
+        $explanation = [];
+
+        foreach ($combos as [$dep, $indId]) {
+            $meta = $factors[$indId];
+            $ind = $columns->firstWhere('id', $indId);
+            $l2 = $l2Id !== null ? $columns->firstWhere('id', $l2Id) : null;
+            $l2Meta = $l2Id !== null ? $factors[$l2Id] : null;
+            $pairName = $dep->column_name.' * '.$ind->column_name.($l2 ? ' * '.$l2->column_name : '');
+
+            // Kumpulkan baris yang lengkap pada semua variabel tabel ini.
+            $all = [];
+            $byL1 = array_fill_keys(array_column($meta['values'], 'value'), []);
+            $xOf = [];
+            $byL1L2 = [];
+            foreach ($rows as $row) {
+                $y = $this->number($row[$dep->position - 1] ?? null);
+                $a = $this->groupLabel($row[$ind->position - 1] ?? null, $ind);
+                $b = $l2 ? $this->groupLabel($row[$l2->position - 1] ?? null, $l2) : null;
+                if ($y === null || $a === null || ($l2 && $b === null) || ! array_key_exists($a, $byL1)) {
+                    continue;
+                }
+                $all[] = $y;
+                $byL1[$a][] = $y;
+                if ($meta['numeric'] && ! isset($xOf[$a])) {
+                    $xOf[$a] = ColumnProfiler::toNumber($row[$ind->position - 1] ?? null);
+                }
+                if ($l2) {
+                    $byL1L2[$a][$b][] = $y;
+                }
+            }
+            $included = count($all);
+            $byL1 = array_filter($byL1, fn ($v) => $v !== []);
+
+            $summaryRows[] = [
+                $pairName,
+                $included, $total > 0 ? $included / $total * 100 : null,
+                $total - $included, $total > 0 ? ($total - $included) / $total * 100 : null,
+                $total, $total > 0 ? 100.0 : null,
+            ];
+
+            if ($included === 0) {
+                $notes[] = "Tidak ada baris yang lengkap untuk {$pairName}, tabelnya tidak ditampilkan.";
+
+                continue;
+            }
+
+            // ---- Tabel Report
+            $totalStats = $this->calc->cellStats($all);
+            $cells = function (array $y, array $stats, ?array $outer) use ($statKeys, $totalStats): array {
+                $line = [];
+                foreach ($statKeys as $key) {
+                    $line[] = match ($key) {
+                        'psum' => $totalStats['sum'] ? $stats['sum'] / $totalStats['sum'] * 100 : null,
+                        'pn' => $stats['n'] / $totalStats['n'] * 100,
+                        'psumin' => ($outer ?? $totalStats)['sum'] ? $stats['sum'] / ($outer ?? $totalStats)['sum'] * 100 : null,
+                        'pnin' => $stats['n'] / ($outer ?? $totalStats)['n'] * 100,
+                        default => $stats[$key],
+                    };
+                }
+
+                return $line;
+            };
+
+            $reportRows = [];
+            if (! $l2) {
+                foreach ($byL1 as $label => $y) {
+                    $reportRows[] = array_merge([(string) $label], $cells($y, $this->calc->cellStats($y), null));
+                }
+                $reportRows[] = array_merge(['Total'], $cells($all, $totalStats, null));
+                $headers = array_merge([$ind->column_name], $statHeaders($ind->column_name));
+            } else {
+                $l2Order = array_column($l2Meta['values'], 'value');
+                foreach ($byL1 as $a => $yAll) {
+                    $outerStats = $this->calc->cellStats($yAll);
+                    $first = true;
+                    foreach ($l2Order as $bLabel) {
+                        $y = $byL1L2[$a][$bLabel] ?? [];
+                        if ($y === []) {
+                            continue;
+                        }
+                        $reportRows[] = array_merge([$first ? (string) $a : '', (string) $bLabel], $cells($y, $this->calc->cellStats($y), $outerStats));
+                        $first = false;
+                    }
+                    $reportRows[] = array_merge([$first ? (string) $a : '', 'Total'], $cells($yAll, $outerStats, null));
+                }
+                $reportRows[] = array_merge(['Total', ''], $cells($all, $totalStats, null));
+                $headers = array_merge([$ind->column_name, $l2->column_name], $statHeaders($ind->column_name));
+            }
+            $reportTables[] = ['title' => "Report ({$pairName})", 'headers' => $headers, 'rows' => $reportRows];
+
+            // ---- ANOVA, Eta, linearitas (lapisan pertama)
+            $anova = null;
+            $linNote = false;
+            if ($wantAnova) {
+                $x = null;
+                if ($wantLin) {
+                    if ($meta['numeric'] && count(array_filter($xOf, fn ($v) => $v !== null)) === count($byL1)) {
+                        $x = array_map('floatval', array_intersect_key($xOf, $byL1));
+                    } else {
+                        $linNote = true;
+                    }
+                }
+                $anova = $this->calc->meansAnova($byL1, $x);
+
+                if ($anova === null) {
+                    $notes[] = "ANOVA untuk {$pairName} tidak dapat dihitung (butuh minimal 2 kategori berisi data dan jumlah data lebih banyak dari jumlah kategori).";
+                } else {
+                    $c = $anova['core'];
+                    $lin = $anova['lin'];
+                    $arows = [
+                        ['Between Groups (Combined)', $c['ss_between'], $c['df_between'], $c['ms_between'], $c['f'], $c['p']],
+                    ];
+                    if ($lin !== null) {
+                        $arows[] = ['Between Groups – Linearity', $lin['ss_lin'], $lin['df_lin'], $lin['ms_lin'], $lin['f_lin'], $lin['p_lin']];
+                        $arows[] = ['Between Groups – Deviation from Linearity', $lin['ss_dev'], $lin['df_dev'], $lin['ms_dev'], $lin['f_dev'], $lin['p_dev']];
+                    }
+                    $arows[] = ['Within Groups', $c['ss_within'], $c['df_within'], $c['ms_within'], null, null];
+                    $arows[] = ['Total', $anova['ss_total'], $anova['df_total'], null, null, null];
+                    $reportTables[] = [
+                        'title' => "ANOVA Table ({$pairName})",
+                        'headers' => ['', 'Sum of Squares', 'df', 'Mean Square', 'F', 'Sig.'],
+                        'rows' => $arows,
+                        'pcols' => [5],
+                    ];
+
+                    $reportTables[] = $lin !== null
+                        ? [
+                            'title' => "Measures of Association ({$pairName})",
+                            'headers' => ['', 'R', 'R Squared', 'Eta', 'Eta Squared'],
+                            'rows' => [[$pairName, $lin['r'], $lin['r2'], $anova['eta'], $anova['eta2']]],
+                        ]
+                        : [
+                            'title' => "Measures of Association ({$pairName})",
+                            'headers' => ['', 'Eta', 'Eta Squared'],
+                            'rows' => [[$pairName, $anova['eta'], $anova['eta2']]],
+                        ];
+                }
+                if ($linNote) {
+                    $notes[] = "Uji linearitas dilewati untuk {$pairName}: {$ind->column_name} harus berupa variabel numerik.";
+                }
+            }
+
+            $groups = [];
+            foreach ($byL1 as $label => $y) {
+                $st = $this->calc->cellStats($y);
+                $groups[] = ['label' => (string) $label, 'n' => $st['n'], 'mean' => $st['mean'], 'sd' => $st['sd']];
+            }
+            $info = [
+                'dep' => $dep->column_name, 'ind' => $ind->column_name, 'l2' => $l2?->column_name,
+                'total' => $total, 'included' => $included, 'excluded' => $total - $included,
+                'groups' => $groups, 'anova' => $anova, 'anovaAsked' => $wantAnova,
+                'linAsked' => $wantLin, 'numericInd' => $meta['numeric'], 'stats' => $statKeys,
+            ];
+            $pairs[] = $info;
+
+            $sections = $this->explain->means($info, $conf);
+            if (count($combos) > 1) {
+                $sections = array_map(function ($sec) use ($pairName) {
+                    $sec['title'] = $pairName.' — '.$sec['title'];
+
+                    return $sec;
+                }, $sections);
+            }
+            $explanation = array_merge($explanation, $sections);
+        }
+
+        if ($pairs === []) {
+            throw new CompareMeansInputException('Tidak ada baris yang lengkap pada variabel yang dipilih.');
+        }
+
+        // ---- Kesimpulan
+        $verdicts = [];
+        foreach ($pairs as $pr) {
+            $withMean = array_values(array_filter($pr['groups'], fn ($g) => $g['mean'] !== null));
+            usort($withMean, fn ($a, $b) => $b['mean'] <=> $a['mean']);
+            $high = $withMean[0] ?? null;
+            $low = $withMean[count($withMean) - 1] ?? null;
+            $range = $high && $low && $high !== $low
+                ? "rata-rata {$pr['dep']} tertinggi pada {$pr['ind']} = {$high['label']} (".$this->n($high['mean']).") dan terendah pada {$low['label']} (".$this->n($low['mean']).')'
+                : null;
+
+            if ($pr['anova'] !== null && $pr['anova']['core']['p'] !== null) {
+                $p = $pr['anova']['core']['p'];
+                $pText = $p < 0.001 ? 'p < 0.001' : 'p = '.number_format($p, 3, '.', '');
+                $verdicts[] = "{$pr['dep']} menurut {$pr['ind']}: F = ".$this->n($pr['anova']['core']['f'], 3).", {$pText}, "
+                    .($p < $alpha ? 'H0 ditolak, rata-rata berbeda signifikan antar kategori' : 'H0 tidak ditolak, rata-rata tidak berbeda signifikan antar kategori')
+                    .($pr['anova']['eta2'] !== null ? ' (η² = '.$this->n($pr['anova']['eta2'], 3).')' : '');
+            } elseif ($range !== null) {
+                $verdicts[] = "{$pr['dep']} menurut {$pr['ind']}: {$range}";
+            }
+        }
+        $anyAnova = $wantAnova && array_filter($pairs, fn ($pr) => $pr['anova'] !== null) !== [];
+        $conclusion = $anyAnova
+            ? "Pada tingkat kepercayaan {$conf}% (α = {$alphaText}), ".implode('; ', $verdicts).'.'
+            : 'Statistik ringkas per kategori: '.implode('; ', $verdicts).'.';
+
+        // ---- Catatan
+        $head = [
+            'Means menampilkan statistik ringkas variabel dependen pada tiap kategori variabel independen; kategori diurutkan menurut nilainya, seperti di SPSS.',
+            'Baris yang kosong pada salah satu variabel di sebuah tabel dikeluarkan dari tabel itu (lihat Case Processing Summary).',
+        ];
+        if ($wantAnova) {
+            $head[] = 'H0 ANOVA: rata-rata variabel dependen sama di semua kategori lapisan pertama. Eta = √(Sum of Squares Between ÷ Total). Mengasumsikan data tiap kategori kira-kira normal dan varians antar kategori mirip.';
+        }
+        if ($wantLin) {
+            $head[] = 'Linearity memakai nilai angka variabel independen sebagai x: Sum of Squares Linearity = Sxy² ÷ Sxx, Deviation from Linearity = Between Groups − Linearity, R Squared = Linearity ÷ Total.';
+        }
+        if ($l2Id !== null) {
+            $head[] = 'ANOVA dan Eta hanya dihitung untuk lapisan pertama, seperti di SPSS.';
+        }
+        if (array_intersect(['skew', 'seskew', 'kurt', 'sekurt'], $statKeys) !== []) {
+            $head[] = 'Skewness dan kurtosis memakai rumus sampel SPSS (G1 dan G2); butuh minimal 3 data untuk skewness dan 4 data untuk kurtosis.';
+        }
+        if (in_array('gmedian', $statKeys, true)) {
+            $head[] = 'Grouped Median menganggap tiap nilai sebagai titik tengah kelas dengan lebar sama dengan selisih terkecil antar nilai unik.';
+        }
+        if (array_intersect(['gmean', 'hmean'], $statKeys) !== []) {
+            $head[] = 'Geometric Mean hanya dihitung bila semua nilai > 0 dan Harmonic Mean bila tidak ada nilai 0; selain itu tampil "-".';
+        }
+
+        $tables = array_merge([[
+            'title' => 'Case Processing Summary',
+            'headers' => ['', 'Included N', 'Included Percent', 'Excluded N', 'Excluded Percent', 'Total N', 'Total Percent'],
+            'rows' => $summaryRows,
+        ]], $reportTables);
+
+        return $this->result('means', $tables, $conclusion, array_merge($head, $notes), $explanation);
+    }
 
     private function runOneSample(array $rows, Collection $numeric, array $sel, int $conf): array
     {

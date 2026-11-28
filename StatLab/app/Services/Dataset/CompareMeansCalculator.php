@@ -45,6 +45,216 @@ final class CompareMeansCalculator
         ];
     }
 
+    // ================================================================ Means (ala SPSS)
+
+    /**
+     * Seluruh statistik sel yang tersedia di Analyze > Compare Means > Means (SPSS 22).
+     * Rumus mengikuti SPSS: SD/varians pembagi n-1, skewness G1 dan kurtosis G2 versi sampel (bias terkoreksi).
+     * Statistik yang tidak terdefinisi (mis. SD untuk n = 1, skewness untuk n < 3) bernilai null.
+     *
+     * @param  array<int, float>  $v  nilai sesuai urutan data (dipakai First dan Last)
+     * @return array<string, float|int|null>
+     */
+    public function cellStats(array $v): array
+    {
+        $v = array_values($v);
+        $n = count($v);
+        $empty = [
+            'n' => 0, 'mean' => null, 'sd' => null, 'se' => null, 'sum' => null, 'min' => null, 'max' => null, 'range' => null,
+            'median' => null, 'gmedian' => null, 'first' => null, 'last' => null, 'var' => null,
+            'kurt' => null, 'sekurt' => null, 'skew' => null, 'seskew' => null, 'gmean' => null, 'hmean' => null,
+        ];
+        if ($n === 0) {
+            return $empty;
+        }
+
+        $d = $this->describe($v);
+        $sorted = $v;
+        sort($sorted);
+        $median = $n % 2 === 1 ? $sorted[intdiv($n, 2)] : ($sorted[$n / 2 - 1] + $sorted[$n / 2]) / 2;
+
+        $sd = $d['sd'];
+        $skew = $seSkew = $kurt = $seKurt = null;
+        if ($sd !== null && $sd > 0) {
+            $m3 = 0.0;
+            $m4 = 0.0;
+            foreach ($v as $x) {
+                $z = ($x - $d['mean']) / $sd;
+                $m3 += $z ** 3;
+                $m4 += $z ** 4;
+            }
+            if ($n > 2) {
+                $skew = $n / (($n - 1) * ($n - 2)) * $m3;
+            }
+            if ($n > 3) {
+                $kurt = ($n * ($n + 1)) / (($n - 1) * ($n - 2) * ($n - 3)) * $m4 - (3 * ($n - 1) ** 2) / (($n - 2) * ($n - 3));
+            }
+        }
+        if ($n > 2) {
+            $seSkew = sqrt((6.0 * $n * ($n - 1)) / (($n - 2) * ($n + 1) * ($n + 3)));
+        }
+        if ($n > 3 && $seSkew !== null) {
+            $seKurt = sqrt(4.0 * ($n * $n - 1) * $seSkew ** 2 / (($n - 3) * ($n + 5)));
+        }
+
+        // Geometric mean hanya untuk nilai > 0, harmonic mean tidak boleh ada nilai 0 (kosong di SPSS bila dilanggar).
+        $gmean = null;
+        if (min($v) > 0) {
+            $gmean = exp(array_sum(array_map('log', $v)) / $n);
+        }
+        $hmean = in_array(0.0, array_map('floatval', $v), true) ? null : $n / array_sum(array_map(fn ($x) => 1 / $x, $v));
+
+        return [
+            'n' => $n,
+            'mean' => $d['mean'],
+            'sd' => $sd,
+            'se' => $d['se'],
+            'sum' => array_sum($v),
+            'min' => $d['min'],
+            'max' => $d['max'],
+            'range' => $d['max'] - $d['min'],
+            'median' => (float) $median,
+            'gmedian' => $this->groupedMedian($sorted),
+            'first' => $v[0],
+            'last' => $v[$n - 1],
+            'var' => $sd === null ? null : $sd ** 2,
+            'kurt' => $kurt,
+            'sekurt' => $seKurt,
+            'skew' => $skew,
+            'seskew' => $seSkew,
+            'gmean' => $gmean,
+            'hmean' => $hmean,
+        ];
+    }
+
+    /**
+     * Grouped Median: median untuk data yang nilainya dianggap titik tengah kelas.
+     * Tiap nilai unik dipandang sebagai tengah interval selebar w (w = selisih terkecil antar nilai unik berurutan):
+     *   GM = L + ((n/2 − CF) / f) × w,  L = batas bawah kelas median, CF = frekuensi kumulatif sebelum kelas itu, f = frekuensi kelas.
+     *
+     * @param  array<int, float>  $sorted  nilai terurut naik
+     */
+    private function groupedMedian(array $sorted): ?float
+    {
+        $n = count($sorted);
+        $freq = [];
+        foreach ($sorted as $x) {
+            $key = (string) $x;
+            $freq[$key] = ($freq[$key] ?? 0) + 1;
+        }
+        $values = array_map('floatval', array_keys($freq));
+        sort($values);
+        if (count($values) === 1) {
+            return $values[0];
+        }
+
+        $width = INF;
+        for ($i = 1; $i < count($values); $i++) {
+            $width = min($width, $values[$i] - $values[$i - 1]);
+        }
+
+        $cum = 0;
+        foreach ($values as $x) {
+            $f = $freq[(string) $x];
+            if ($cum + $f >= $n / 2) {
+                return ($x - $width / 2) + (($n / 2 - $cum) / $f) * $width;
+            }
+            $cum += $f;
+        }
+
+        return null;
+    }
+
+    /**
+     * ANOVA tabel Means: Between Groups (Combined), Within Groups, Total, plus Eta dan — bila $x diberikan —
+     * uji linearitas (Linearity, Deviation from Linearity, R, R Squared). Sama dengan opsi
+     * "Anova table and eta" dan "Test for linearity" di SPSS.
+     *
+     * @param  array<string, array<int, float>>  $groups  label kategori => nilai dependen
+     * @param  array<string, float>|null  $x  label kategori => nilai numerik variabel independen
+     * @return array<string, mixed>|null  null bila < 2 kategori atau derajat bebas galat ≤ 0
+     */
+    public function meansAnova(array $groups, ?array $x = null): ?array
+    {
+        $groups = array_filter($groups, fn ($g) => count($g) > 0);
+        $core = $this->anovaCore($groups);
+        if ($core === null) {
+            return null;
+        }
+
+        $k = count($groups);
+        $n = array_sum(array_map('count', $groups));
+        $grand = array_sum(array_map('array_sum', $groups)) / $n;
+        $sst = 0.0;
+        foreach ($groups as $g) {
+            foreach ($g as $y) {
+                $sst += ($y - $grand) ** 2;
+            }
+        }
+
+        $eta2 = $sst > 0 ? min(1.0, $core['ss_between'] / $sst) : null;
+
+        $out = [
+            'k' => $k,
+            'n' => $n,
+            'core' => $core,
+            'ss_total' => $sst,
+            'df_total' => $n - 1,
+            'eta' => $eta2 === null ? null : sqrt($eta2),
+            'eta2' => $eta2,
+            'lin' => null,
+        ];
+
+        if ($x === null || $k < 2) {
+            return $out;
+        }
+
+        // x konstan dalam kategori, sehingga Sxy dan Sxx cukup dihitung dari rata-rata kategori.
+        $xBar = 0.0;
+        foreach ($groups as $label => $g) {
+            $xBar += count($g) * $x[$label];
+        }
+        $xBar /= $n;
+
+        $sxx = 0.0;
+        $sxy = 0.0;
+        foreach ($groups as $label => $g) {
+            $dx = $x[$label] - $xBar;
+            $sxx += count($g) * $dx ** 2;
+            $sxy += count($g) * $dx * (array_sum($g) / count($g) - $grand);
+        }
+        if ($sxx <= 0) {
+            return $out;
+        }
+
+        $ssLin = min($core['ss_between'], $sxy ** 2 / $sxx);
+        $msw = $core['ms_within'];
+        $dfw = $core['df_within'];
+        $test = function (float $ms, int $df) use ($msw, $dfw): array {
+            if ($msw <= 0) {
+                return [null, $ms > 0 ? 0.0 : null]; // galat nol: F tak terdefinisi
+            }
+            $f = $ms / $msw;
+
+            return [$f, self::fUpperP($f, $df, $dfw)];
+        };
+
+        [$fLin, $pLin] = $test($ssLin, 1);
+        $ssDev = max(0.0, $core['ss_between'] - $ssLin);
+        $dfDev = $k - 2;
+        $msDev = $dfDev > 0 ? $ssDev / $dfDev : null;
+        [$fDev, $pDev] = $dfDev > 0 ? $test($msDev, $dfDev) : [null, null];
+
+        $out['lin'] = [
+            'ss_lin' => $ssLin, 'df_lin' => 1, 'ms_lin' => $ssLin, 'f_lin' => $fLin, 'p_lin' => $pLin,
+            'ss_dev' => $dfDev > 0 ? $ssDev : null, 'df_dev' => $dfDev > 0 ? $dfDev : null, 'ms_dev' => $msDev, 'f_dev' => $fDev, 'p_dev' => $pDev,
+            'r' => $sst > 0 ? $sxy / sqrt($sxx * $sst) : null,
+            'r2' => $sst > 0 ? $ssLin / $sst : null,
+        ];
+
+        return $out;
+    }
+
     // ================================================================ Uji t
 
     /**

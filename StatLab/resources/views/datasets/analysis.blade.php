@@ -105,6 +105,7 @@
                         <li><a class="dropdown-item" href="#sec-statistik" data-goto="sec-statistik"><i class="bi bi-list-ol me-2"></i> Descriptives…</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header">Compare Means</h6></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-means"><i class="bi bi-table me-2"></i> Means…</button></li>
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-one"><i class="bi bi-bullseye me-2"></i> One-Sample T Test…</button></li>
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-independent"><i class="bi bi-people me-2"></i> Independent-Samples T Test…</button></li>
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-cm-paired"><i class="bi bi-arrow-left-right me-2"></i> Paired-Samples T Test…</button></li>

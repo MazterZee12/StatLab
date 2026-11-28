@@ -791,6 +791,163 @@ final class ResultExplainer
         return $this->clean([$s1, $s2, $s3, $s4, $s5]);
     }
 
+    // ================================================================== Means
+
+    /**
+     * Penjelasan untuk satu pasangan "dependen menurut independen" pada menu Means.
+     *
+     * @param  array{dep: string, ind: string, l2: ?string, total: int, included: int, excluded: int, groups: array<int, array{label: string, n: int, mean: ?float, sd: ?float}>, anova: ?array<string, mixed>, anovaAsked: bool, linAsked: bool, numericInd: bool, stats: array<int, string>}  $m
+     * @return array<int, array<string, mixed>>
+     */
+    public function means(array $m, int $conf): array
+    {
+        $alpha = 1 - $conf / 100;
+        $dep = $m['dep'];
+        $ind = $m['ind'];
+        $groups = array_values(array_filter($m['groups'], fn ($g) => $g['mean'] !== null));
+        $k = count($groups);
+        $out = [];
+
+        // 1) Gambaran kelompok
+        $p = [];
+        $p[] = "Tabel Report merangkum {$dep} pada {$k} kategori {$ind}".($m['l2'] !== null ? " yang dirinci lagi menurut {$m['l2']}" : '').". Data yang dipakai {$m['included']} dari {$m['total']} baris"
+            .($m['excluded'] > 0 ? "; {$m['excluded']} baris dikeluarkan karena salah satu variabelnya kosong (lihat Case Processing Summary)." : ', tidak ada baris yang dikeluarkan.');
+        if ($k >= 2) {
+            $byMean = $groups;
+            usort($byMean, fn ($a, $b) => $b['mean'] <=> $a['mean']);
+            $top = $byMean[0];
+            $bottom = $byMean[$k - 1];
+            $p[] = "Rata-rata {$dep} tertinggi pada {$ind} = {$top['label']} ({$this->n($top['mean'])}, n = {$top['n']}) dan terendah pada {$bottom['label']} ({$this->n($bottom['mean'])}, n = {$bottom['n']}); selisihnya {$this->n($top['mean'] - $bottom['mean'], 3)}.";
+
+            $withSd = array_values(array_filter($groups, fn ($g) => $g['sd'] !== null));
+            if (count($withSd) >= 2) {
+                usort($withSd, fn ($a, $b) => $b['sd'] <=> $a['sd']);
+                $wide = $withSd[0];
+                $narrow = $withSd[count($withSd) - 1];
+                $p[] = "Nilai paling beragam ada pada {$ind} = {$wide['label']} (SD = {$this->n($wide['sd'])}) dan paling seragam pada {$narrow['label']} (SD = {$this->n($narrow['sd'])}).";
+            }
+        }
+        $sizes = array_column($groups, 'n');
+        if ($sizes !== [] && min($sizes) < 5) {
+            $p[] = 'Ada kategori yang berisi kurang dari 5 data; rata-rata kategori itu kurang stabil dan perlu ditafsirkan hati-hati.';
+        }
+        if ($sizes !== [] && min($sizes) > 0 && max($sizes) / min($sizes) >= 3) {
+            $p[] = 'Ukuran kategori sangat timpang (dari '.min($sizes).' sampai '.max($sizes).' data).';
+        }
+        $out[] = $this->section('Gambaran kategori', $p);
+
+        // 2) ANOVA dan eta
+        $a = $m['anova'];
+        if ($m['anovaAsked'] && $a === null) {
+            $out[] = $this->section('ANOVA tidak dapat dihitung', ['Dibutuhkan minimal 2 kategori yang berisi data dan jumlah data yang lebih banyak daripada jumlah kategori.']);
+        }
+        if ($a !== null) {
+            $c = $a['core'];
+            $p0 = $c['p'];
+            $sig = $p0 !== null && $p0 < $alpha;
+
+            $p = [];
+            if ($c['f'] !== null) {
+                $p[] = "Between Groups (Combined) mengukur seberapa jauh rata-rata antar kategori {$ind} menyebar (mean square = {$this->n($c['ms_between'], 3)}), sedangkan Within Groups mengukur keragaman di dalam kategori (mean square = {$this->n($c['ms_within'], 3)}). Rasionya F = {$this->n($c['f'], 3)} (df = {$c['df_between']} dan {$c['df_within']}), {$this->pText($p0)}.";
+            }
+            if ($p0 === null) {
+                $p[] = 'Nilai p tidak dapat dihitung karena data tidak bervariasi.';
+            } elseif ($sig) {
+                $p[] = "p lebih kecil dari α ({$this->alphaText($conf)}), maka H0 ditolak: paling tidak satu kategori {$ind} memiliki rata-rata {$dep} yang berbeda.";
+                if ($p0 > $alpha / 2) {
+                    $p[] = 'Nilai p hanya sedikit di bawah α sehingga kesimpulannya belum sangat kuat.';
+                }
+            } else {
+                $p[] = "p tidak lebih kecil dari α ({$this->alphaText($conf)}), maka H0 tidak ditolak: perbedaan rata-rata antar kategori {$ind} masih bisa muncul akibat keragaman biasa di dalam kategori.";
+                if ($p0 < 2 * $alpha) {
+                    $p[] = 'Nilai p mendekati batas α; bukti yang ada belum cukup, bukan berarti tidak ada perbedaan.';
+                }
+            }
+            $out[] = $this->section($sig ? 'Mengapa hasilnya signifikan' : 'Mengapa hasilnya tidak signifikan', $p);
+
+            $p = [];
+            if ($a['eta2'] !== null) {
+                $p[] = "Eta = {$this->n($a['eta'], 3)} dan Eta Squared = {$this->n($a['eta2'], 3)}: sekitar {$this->n($a['eta2'] * 100, 1)}% keragaman {$dep} berkaitan dengan perbedaan {$ind} ({$this->etaLabel($a['eta2'])}). Sisanya {$this->n((1 - $a['eta2']) * 100, 1)}% berasal dari faktor lain atau variasi individu.";
+                if ($sig && $a['eta2'] < 0.01) {
+                    $p[] = 'Signifikan namun efeknya sangat kecil; kemungkinan karena jumlah data besar.';
+                } elseif (! $sig && $a['eta2'] >= 0.06) {
+                    $p[] = 'Efeknya tidak kecil tetapi tidak signifikan, kemungkinan karena data per kategori terlalu sedikit.';
+                }
+            }
+            $out[] = $this->section('Seberapa besar pengaruh '.$ind, $p);
+
+            // 3) Linearitas
+            $l = $a['lin'];
+            if ($l !== null) {
+                $linSig = $l['p_lin'] !== null && $l['p_lin'] < $alpha;
+                $devSig = $l['p_dev'] !== null && $l['p_dev'] < $alpha;
+                $dir = $l['r'] === null ? null : ($l['r'] >= 0 ? 'naik' : 'turun');
+                $p = [];
+                if ($l['r'] !== null) {
+                    $p[] = "R = {$this->n($l['r'], 3)} dan R Squared = {$this->n($l['r2'], 3)}: bila hubungan {$ind} dengan {$dep} digambarkan sebagai garis lurus, garis itu menjelaskan sekitar {$this->n($l['r2'] * 100, 1)}% keragaman {$dep} (arah garis {$dir} {$this->strength($l['r'])}).";
+                }
+                if ($l['p_dev'] === null) {
+                    $p[] = "Hanya ada dua kategori {$ind}, sehingga selalu bisa dihubungkan dengan garis lurus dan baris Deviation from Linearity tidak punya derajat bebas.";
+                    $p[] = "Komponen linear {$this->pText($l['p_lin'])}, ".($linSig ? 'signifikan.' : 'tidak signifikan.');
+                } elseif ($linSig && ! $devSig) {
+                    $p[] = "Komponen linear signifikan ({$this->pText($l['p_lin'])}) sedangkan penyimpangan dari garis lurus tidak ({$this->pText($l['p_dev'])}): rata-rata {$dep} berubah secara kira-kira lurus mengikuti {$ind}.";
+                } elseif ($linSig && $devSig) {
+                    $p[] = "Ada kecenderungan linear ({$this->pText($l['p_lin'])}), tetapi penyimpangan dari garis lurus juga signifikan ({$this->pText($l['p_dev'])}): polanya tidak sepenuhnya lurus, mungkin melengkung atau naik-turun.";
+                } elseif (! $linSig && $devSig) {
+                    $p[] = "Komponen linear tidak signifikan ({$this->pText($l['p_lin'])}) namun penyimpangan dari garis lurus signifikan ({$this->pText($l['p_dev'])}): perbedaan antar kategori ada, tetapi bukan pola lurus (misalnya berbentuk lengkung).";
+                } else {
+                    $p[] = "Komponen linear ({$this->pText($l['p_lin'])}) maupun penyimpangannya ({$this->pText($l['p_dev'])}) tidak signifikan: tidak ada pola yang jelas antara {$ind} dan {$dep}.";
+                }
+                if ($a['eta2'] !== null && $l['r2'] !== null && $a['eta2'] - $l['r2'] >= 0.05) {
+                    $p[] = "Eta Squared ({$this->n($a['eta2'], 3)}) jauh di atas R Squared ({$this->n($l['r2'], 3)}); selisihnya menandakan sebagian perbedaan antar kategori tidak mengikuti garis lurus.";
+                }
+                $out[] = $this->section('Apakah hubungannya linear?', $p);
+            } elseif ($m['linAsked'] && ! $m['numericInd']) {
+                $out[] = $this->section('Uji linearitas tidak dihitung', ["{$ind} bukan variabel numerik, sehingga uji linearitas tidak bisa dilakukan."]);
+            }
+
+            if ($m['l2'] !== null) {
+                $out[] = $this->section('Catatan lapisan kedua', ["ANOVA, Eta, dan uji linearitas dihitung hanya untuk lapisan pertama ({$ind}); {$m['l2']} sebagai lapisan kedua hanya merinci tabel Report, seperti di SPSS."]);
+            }
+        }
+
+        // 4) Cara membaca tabel Report (hanya statistik yang dipilih)
+        $items = [];
+        $meaning = [
+            'mean' => 'Mean: rata-rata nilai di kategori itu.',
+            'n' => 'N: banyaknya data yang dipakai di kategori itu.',
+            'sd' => 'Std. Deviation: seberapa menyebar nilai di sekitar rata-rata (pembagi n − 1).',
+            'median' => 'Median: nilai tengah setelah data diurutkan, tidak terpengaruh nilai ekstrem.',
+            'gmedian' => 'Grouped Median: median bila tiap nilai dianggap titik tengah kelas.',
+            'se' => 'Std. Error of Mean: ketelitian rata-rata sampel, SD dibagi akar n.',
+            'sum' => 'Sum: jumlah seluruh nilai.',
+            'min' => 'Minimum: nilai terkecil.',
+            'max' => 'Maximum: nilai terbesar.',
+            'range' => 'Range: Maximum dikurangi Minimum.',
+            'first' => 'First: nilai pertama di kategori itu menurut urutan data.',
+            'last' => 'Last: nilai terakhir di kategori itu menurut urutan data.',
+            'var' => 'Variance: kuadrat dari Std. Deviation.',
+            'kurt' => 'Kurtosis: keruncingan sebaran; mendekati 0 berarti seperti sebaran normal.',
+            'sekurt' => 'Std. Error of Kurtosis: kekeliruan baku kurtosis.',
+            'skew' => 'Skewness: kemiringan sebaran; 0 simetris, positif condong ke nilai besar, negatif ke nilai kecil.',
+            'seskew' => 'Std. Error of Skewness: kekeliruan baku skewness.',
+            'psum' => '% of Total Sum: sumbangan kategori terhadap jumlah seluruh nilai.',
+            'pn' => '% of Total N: porsi kategori terhadap seluruh data.',
+            'psumin' => '% of Sum in: sumbangan terhadap jumlah nilai pada lapisan di atasnya.',
+            'pnin' => '% of N in: porsi data terhadap lapisan di atasnya.',
+            'gmean' => 'Geometric Mean: akar ke-n dari hasil kali nilai, hanya untuk nilai positif.',
+            'hmean' => 'Harmonic Mean: n dibagi jumlah kebalikan nilai.',
+        ];
+        foreach ($m['stats'] as $key) {
+            if (isset($meaning[$key])) {
+                $items[] = $meaning[$key];
+            }
+        }
+        $out[] = $this->section('Cara membaca tabel Report', ['Tanda "-" berarti statistiknya tidak dapat dihitung (misalnya SD untuk satu data).'], $items);
+
+        return $this->clean($out);
+    }
+
     // ================================================================== Correlate
 
     /**

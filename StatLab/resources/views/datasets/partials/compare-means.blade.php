@@ -1,5 +1,5 @@
 {{--
-    Menu Analyze > Compare Means: One-Sample T Test, Independent-Samples T Test, Paired-Samples T Test, One-Way ANOVA.
+    Menu Analyze > Compare Means: Means, One-Sample T Test, Independent-Samples T Test, Paired-Samples T Test, One-Way ANOVA.
     Dipakai dua kali oleh analysis.blade.php:
       $part = 'dialogs' : kotak dialog (modal) yang dibuka dari menu Analyze
       $part = 'output'  : kartu hasil di bagian Output
@@ -14,6 +14,8 @@
     $canNumeric = $numericCols->isNotEmpty();
     $canPair = $numericCols->count() >= 2;
     $canGroup = $numericCols->isNotEmpty() && $groupable !== [];
+    $factors = $cm['factors'];
+    $canMeans = $numericCols->isNotEmpty() && $factors !== [];
     $action = route('datasets.analysis', $dataset).'#compare-means';
 @endphp
 
@@ -30,6 +32,23 @@
     @endif
     {{-- Nilai tingkat kepercayaan yang dikirim (diatur lewat "Options…" di tiap dialog) --}}
     <input type="hidden" id="cm-conf" name="cm_conf" value="{{ $cm['conf'] }}" form="analysis-form">
+
+    <x-spss.dialog id="dlg-cm-means" title="Means" icon="bi-table" run-name="cm_run" run-value="means" :action="$action" :can-run="$canMeans"
+                   help="Menampilkan <strong>rata-rata</strong> (beserta jumlah data dan simpangan baku) variabel numerik pada tiap kategori variabel independen.">
+        @if ($canMeans)
+            @php
+                $factorCols = collect($factors)->map(fn ($f) => (object) ['id' => $f['id'], 'column_name' => $f['name']])->values();
+                $factorSuffix = collect($factors)->mapWithKeys(fn ($f) => [$f['id'] => count($f['values']).' kategori'])->all();
+            @endphp
+            <div class="row g-3">
+                <div class="col-md-6"><x-spss.varlist name="cm_means_dep[]" label="Dependent List" :columns="$numericCols" :checked="$sel['means_dep']" /></div>
+                <div class="col-md-6"><x-spss.varlist name="cm_means_ind[]" label="Independent List (Layer 1 of 1)" :columns="$factorCols" :checked="$sel['means_ind']" :suffix="$factorSuffix" /></div>
+            </div>
+        @else
+            <div class="alert alert-secondary small mb-0">Butuh variabel numerik dan variabel independen (kategorik dengan 2–30 kategori).
+                @can('update', $dataset) Atur tipe variabel di <a href="{{ route('datasets.columns', $dataset) }}">Atur variabel</a>. @endcan</div>
+        @endif
+    </x-spss.dialog>
 
     <x-spss.dialog id="dlg-cm-one" title="One-Sample T Test" icon="bi-bullseye" run-name="cm_run" run-value="one" :action="$action" :can-run="$canNumeric"
                    help="Membandingkan rata-rata <strong>satu variabel</strong> dengan sebuah nilai acuan (test value).">
