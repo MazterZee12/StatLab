@@ -120,6 +120,11 @@
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-general"><i class="bi bi-grid-3x3-gap me-2"></i> General…</button></li>
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-logit"><i class="bi bi-percent me-2"></i> Logit…</button></li>
                         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-lo-selection"><i class="bi bi-funnel me-2"></i> Model Selection…</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">General Linear Model</h6></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-gl-univariate"><i class="bi bi-diagram-3 me-2"></i> Univariate…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-gl-multivariate"><i class="bi bi-diagram-3-fill me-2"></i> Multivariate…</button></li>
+                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#dlg-gl-repeated"><i class="bi bi-arrow-repeat me-2"></i> Repeated Measures…</button></li>
                     </ul>
                 </div>
 
@@ -430,7 +435,8 @@
         @php
             $hasOutput = ($compareMeans['error'] || $compareMeans['result'])
                 || ($correlate['error'] || $correlate['result'])
-                || ($loglinear['error'] || $loglinear['result']);
+                || ($loglinear['error'] || $loglinear['result'])
+                || ($glm['error'] || $glm['result']);
         @endphp
 
         @unless ($hasOutput)
@@ -445,6 +451,7 @@
         @include('datasets.partials.compare-means', ['cm' => $compareMeans, 'part' => 'output'])
         @include('datasets.partials.correlate', ['co' => $correlate, 'part' => 'output'])
         @include('datasets.partials.loglinear', ['lo' => $loglinear, 'part' => 'output'])
+        @include('datasets.partials.general-linear-model', ['gl' => $glm, 'part' => 'output'])
 
         <div class="section-head" id="sec-data">
             <span class="section-num">5</span>
@@ -456,7 +463,7 @@
 
         @php
             $linkQuery = request()->query();
-            foreach (['co', 'lo', 'cm'] as $prefix) {
+            foreach (['co', 'lo', 'cm', 'gl'] as $prefix) {
                 if (isset($linkQuery[$prefix.'_run'])) {
                     $linkQuery[$prefix.'_prev'] = $linkQuery[$prefix.'_run'];
                     unset($linkQuery[$prefix.'_run']);
@@ -528,6 +535,7 @@
         @include('datasets.partials.compare-means', ['cm' => $compareMeans, 'part' => 'dialogs'])
         @include('datasets.partials.correlate', ['co' => $correlate, 'part' => 'dialogs'])
         @include('datasets.partials.loglinear', ['lo' => $loglinear, 'part' => 'dialogs'])
+        @include('datasets.partials.general-linear-model', ['gl' => $glm, 'part' => 'dialogs'])
         </div>{{-- /#analysis-root --}}
     @endif
 @endsection
@@ -732,6 +740,86 @@
         sync();
     }
 
+
+    // General Linear Model: (1) satu variabel hanya boleh punya satu peran di dialog; (2) Define Factor(s) pada Repeated Measures
+    // membuat kotak pilihan variabel sesuai jumlah level.
+    function initGlm() {
+        document.querySelectorAll('[data-glm-dialog]').forEach((dialog) => {
+            const roles = () => [...dialog.querySelectorAll('[data-glm-role]')];
+            const controls = (w) => (w.tagName === 'SELECT' ? [...w.options] : [...w.querySelectorAll('input[data-glv]')]);
+            const chosen = (w) => (w.tagName === 'SELECT'
+                ? (w.selectedOptions[0] ? [w.selectedOptions[0].dataset.glv] : [])
+                : controls(w).filter((c) => c.checked).map((c) => c.dataset.glv));
+
+            const sync = () => {
+                const all = roles();
+                all.forEach((w) => {
+                    const used = new Set();
+                    all.forEach((o) => { if (o !== w) chosen(o).forEach((id) => used.add(id)); });
+                    controls(w).forEach((c) => {
+                        const blocked = used.has(c.dataset.glv);
+                        c.disabled = blocked;
+                        if (blocked && c.type === 'checkbox') c.checked = false;
+                    });
+                });
+            };
+            dialog.addEventListener('change', sync);
+            sync();
+            dialog._glmSync = sync;
+        });
+
+        const box = document.getElementById('gl-rm-slots');
+        if (!box) return;
+        const options = JSON.parse(box.dataset.options || '[]');
+        const max = parseInt(box.dataset.max || '12', 10);
+        const val = (id) => document.getElementById(id);
+        const defs = () => {
+            const defs = [{ name: (val('gl_rm_f1_name').value || 'faktor1').trim() || 'faktor1', levels: parseInt(val('gl_rm_f1_lv').value, 10) || 0 }];
+            const l2 = parseInt(val('gl_rm_f2_lv').value, 10) || 0;
+            if (l2 >= 2) defs.push({ name: (val('gl_rm_f2_name').value || 'faktor2').trim() || 'faktor2', levels: l2 });
+            return defs;
+        };
+        const rebuild = () => {
+            const d = defs();
+            if (d[0].levels < 2) return;
+            const combos = d.reduce((acc, f) => acc.flatMap((c) => Array.from({ length: f.levels }, (_, i) => [...c, i])), [[]]);
+            if (combos.length > max) { combos.length = max; }
+            const old = [...box.querySelectorAll('select')].map((s) => s.value);
+            const taken = new Set(old);
+            const spare = options.map((o) => String(o[0])).filter((id) => !taken.has(id));
+            const pick = (i) => old[i] ?? spare.shift() ?? String(options[0]?.[0] ?? '');
+            box.innerHTML = '';
+            combos.forEach((idx, s) => {
+                const col = document.createElement('div');
+                col.className = 'col-sm-6 col-md-4';
+                const label = document.createElement('label');
+                label.className = 'form-label small mb-0 text-secondary';
+                label.htmlFor = 'gl_rm_slot_' + s;
+                label.textContent = idx.map((i, f) => `${d[f].name}=${i + 1}`).join(', ');
+                const select = document.createElement('select');
+                select.id = 'gl_rm_slot_' + s;
+                select.name = 'gl_rm_slots[]';
+                select.className = 'form-select form-select-sm';
+                select.setAttribute('form', 'analysis-form');
+                select.dataset.glmRole = 'slot';
+                const chosenId = pick(s);
+                options.forEach(([id, text]) => {
+                    const o = document.createElement('option');
+                    o.value = id; o.dataset.glv = id; o.textContent = text;
+                    o.selected = String(id) === chosenId;
+                    select.appendChild(o);
+                });
+                col.append(label, select);
+                box.appendChild(col);
+            });
+            const names = val('gl-rm-names');
+            if (names) names.textContent = d.map((f) => f.name).join(',');
+            box.closest('[data-glm-dialog]')?._glmSync?.();
+        };
+        document.querySelectorAll('[data-rm-def]').forEach((el) => el.addEventListener('input', rebuild));
+        document.querySelectorAll('[data-rm-def]').forEach((el) => el.addEventListener('change', rebuild));
+    }
+
     // ------------------------------------------------------------ Grafik
     function initCharts(data) {
         const charts = data.charts || {};
@@ -787,13 +875,14 @@
         initCompareMeans(data);
         initCorrelate();
         initLoglinear();
+        initGlm();
         initCharts(data);
     }
 
     // ------------------------------------------------------------ Pembaruan tanpa muat ulang
     // Menjalankan uji, menerapkan filter, ganti variabel grafik, dan pindah halaman data memakai satu jalur:
     // hanya isi dasbor yang diganti, posisi gulir tetap, tanpa lompat ke atas. Bila gagal, kembali ke cara biasa.
-    const RESULT_CARD = { co_run: '#correlate', lo_run: '#loglinear', cm_run: '#compare-means' };
+    const RESULT_CARD = { co_run: '#correlate', lo_run: '#loglinear', cm_run: '#compare-means', gl_run: '#general-linear-model' };
     let busy = false;
 
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

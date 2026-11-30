@@ -10,6 +10,7 @@ use App\Services\Dataset\CorrelateAnalyzer;
 use App\Services\Dataset\DatasetAnalyzer;
 use App\Services\Dataset\DatasetLoader;
 use App\Services\Dataset\DatasetReadException;
+use App\Services\Dataset\GlmAnalyzer;
 use App\Services\Dataset\LoglinearAnalyzer;
 use App\Services\Dataset\ResultExplainer;
 use App\Services\Dataset\StatisticsCalculator;
@@ -49,6 +50,7 @@ class AnalysisController extends Controller implements HasMiddleware
         private readonly CompareMeansAnalyzer $compareMeans,
         private readonly CorrelateAnalyzer $correlate,
         private readonly LoglinearAnalyzer $loglinear,
+        private readonly GlmAnalyzer $glm,
         private readonly ResultExplainer $explainer,
     ) {}
 
@@ -159,6 +161,9 @@ class AnalysisController extends Controller implements HasMiddleware
         // Loglinear (general, logit, model selection) memakai baris terfilter yang sama.
         $analysis['loglinear'] = $this->loglinear->build($analysis['columns'], $analysis['allRows'], $request->query());
 
+        // General Linear Model (univariate, multivariate, repeated measures) memakai baris terfilter yang sama.
+        $analysis['glm'] = $this->glm->build($analysis['columns'], $analysis['allRows'], $request->query());
+
         $analysis['explain'] = $this->explanations($dataset, $analysis);
 
         return $analysis;
@@ -256,6 +261,7 @@ class AnalysisController extends Controller implements HasMiddleware
             $a['compareMeans']['result'] ?? null,
             $a['correlate']['result'] ?? null,
             $a['loglinear']['result'] ?? null,
+            $a['glm']['result'] ?? null,
         ]);
 
         foreach ($tests as $result) {
@@ -407,6 +413,7 @@ class AnalysisController extends Controller implements HasMiddleware
         $this->writeResultSheet($book, 'Compare Means', $a['compareMeans']['result'] ?? null);
         $this->writeResultSheet($book, 'Correlate', $a['correlate']['result'] ?? null);
         $this->writeResultSheet($book, 'Loglinear', $a['loglinear']['result'] ?? null);
+        $this->writeResultSheet($book, 'General Linear Model', $a['glm']['result'] ?? null);
 
         // 7. Data hasil filter
         $sheet = $book->createSheet()->setTitle('Data');
